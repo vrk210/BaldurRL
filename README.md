@@ -50,6 +50,9 @@ adapter uses the standard library for the HTTP request.
 
 ## Reproducing model experiments
 
+For the experiment rationale and examples of the prompts, action masks, and
+supervised labels, see the [M4 policy experiments guide](docs/M4_POLICY_EXPERIMENTS.md).
+
 The [M2 smoke test](reports/m2_ppo_1m_followup.md#frozen-qwen-policy-head-smoke-test)
 and [M4 results](reports/m4_heldout_3000_3999.md#masked-ppo-with-grouped-m4-json)
 record the original runs on simulator revision `4060b68`. Run the commands
