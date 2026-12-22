@@ -12,6 +12,7 @@ from typing import Any, Iterable
 import numpy as np
 
 from combat.stages import make_env
+from agents.ollama_policy import DEFAULT_OLLAMA_MODEL, OllamaPolicy
 from agents.policy import Policy
 
 
@@ -244,6 +245,8 @@ def evaluate(
                             "truncated": truncated,
                             "info": info,
                         })
+                        if isinstance(agent, OllamaPolicy):
+                            steps[-1]["policy_decision"] = agent.last_decision
                     observation = next_observation
                 ally_hps = info.get("ally_hps")
                 result = EpisodeResult(
@@ -282,6 +285,7 @@ def write_run_card(
     agent_seed: int | None = None,
     stage: str = "m0",
     rollout_settings: dict[str, Any] | None = None,
+    ollama_settings: dict[str, Any] | None = None,
 ) -> None:
     """Save metadata needed to inspect and compare a traced evaluation run."""
     env = make_env(stage)
@@ -307,6 +311,8 @@ def write_run_card(
     }
     if rollout_settings is not None:
         card["rollout_settings"] = rollout_settings
+    if ollama_settings is not None:
+        card["ollama_settings"] = ollama_settings
     output_path.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
 
 
@@ -317,10 +323,11 @@ def main() -> None:
 
     parser = ArgumentParser(description="Evaluate a combat policy")
     parser.add_argument("--stage", choices=["m0", "m1a", "m1b", "m2", "m3", "m4"], default="m0")
-    parser.add_argument("--episodes", type=int, default=10_000)
+    parser.add_argument("--episodes", type=int, help="Episode count (default: 1 for Ollama, 10000 otherwise)")
     parser.add_argument("--agent-seed", type=int, default=0)
-    parser.add_argument("--agent", choices=["random", "heuristic", "ppo", "rollout"], default="random")
+    parser.add_argument("--agent", choices=["random", "heuristic", "ppo", "rollout", "ollama"], default="random")
     parser.add_argument("--model", type=str, default=None, help="MaskablePPO checkpoint for PPO or rollout PPO")
+    parser.add_argument("--ollama-model", default=DEFAULT_OLLAMA_MODEL, help="Local Ollama model")
     parser.add_argument("--rollout-policy", choices=["heuristic", "ppo"], default="heuristic")
     parser.add_argument("--rollouts-per-action", type=int, default=32)
     parser.add_argument("--seed-start", type=int, default=0)
@@ -331,6 +338,7 @@ def main() -> None:
 
     agent: Policy
     rollout_settings = None
+    ollama_settings = None
     if args.agent == "rollout":
         if args.rollouts_per_action < 1:
             parser.error("--rollouts-per-action must be a positive integer")
@@ -359,12 +367,16 @@ def main() -> None:
             parser.error("--agent ppo requires --model")
         from sb3_contrib import MaskablePPO
         agent = SB3Policy(MaskablePPO.load(args.model), deterministic=True)
+    elif args.agent == "ollama":
+        agent = OllamaPolicy(args.ollama_model, stage=args.stage)
+        ollama_settings = {"model": agent.model, "timeout_seconds": agent.timeout_seconds}
     elif args.agent == "heuristic":
         agent = make_heuristic_agent(args.stage)
     else:
         agent = RandomAgent(seed=args.agent_seed)
 
-    seeds = range(args.seed_start, args.seed_start + args.episodes)
+    episodes = args.episodes if args.episodes is not None else (1 if args.agent == "ollama" else 10_000)
+    seeds = range(args.seed_start, args.seed_start + episodes)
     trace_path = args.trace_dir / "episodes.jsonl" if args.trace_dir is not None else None
     summary = evaluate(agent, seeds, trace_path=trace_path, stage=args.stage)
     if args.trace_dir is not None:
@@ -377,6 +389,7 @@ def main() -> None:
             agent_seed=args.agent_seed if args.agent in ("random", "rollout") else None,
             stage=args.stage,
             rollout_settings=rollout_settings,
+            ollama_settings=ollama_settings,
         )
     if args.format == "json":
         output = json.dumps(summary.as_dict(), indent=2)

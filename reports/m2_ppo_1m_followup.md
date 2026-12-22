@@ -64,3 +64,26 @@ The longer run addresses the central concern: **200k M2 PPO training did leave w
 Cleave behavior still looks poorly learned. On the original 1,000 seeds, the 1M models used Cleave against only one living enemy in 110/110, 443/565, and 52/52 Cleave uses, respectively. A normal targeted Attack has the same Action cost, at least as much immediate damage on the same roll, and does not spend Cleave; one-enemy Cleave is strategically dominated. The learned gain therefore seems to come from other timing or targeting changes and from avoiding the heuristic's automatic opening Cleave, rather than consistently exploiting Cleave's multi-target potential.
 
 No combat rules, reward, observation, or action-mask code was changed for this follow-up. Detailed models, traces, per-seed outcomes, checkpoint evaluations, and matched-start results are under ignored `runs/`.
+
+## Frozen Qwen policy-head smoke test
+
+A local pilot checked that simulator rewards could update a policy that uses
+Qwen2.5-1.5B-Instruct. A linear action head started with Qwen's scores for the
+six action-letter tokens. MaskablePPO updated the action and value heads from
+terminal rewards while Qwen stayed frozen. At simulator revision `4060b68`
+with local evaluator changes, one training seed (7), eight environments, and
+two 128-step rollouts completed in 51.7 seconds on the Mac. The head weights
+changed by 0.02553 in L2 norm and the checkpoint reloaded successfully.
+
+On evaluation seeds 28000–28011, the starting policy won 3/12 and the updated
+head won 5/12. Four losses became wins and two wins became losses. The
+heuristic won 7/12 and the existing M2 MLP PPO seed-2 checkpoint won 9/12.
+Every recorded choice was legal and no fight truncated. The Qwen policy
+chose Action Surge zero times both before and after training, despite 147 and
+154 legal opportunities respectively. The sample is too small to establish
+a win-rate improvement. Whether a longer run learns resource timing remains
+open.
+
+The model revision, configuration, code digests, traces, and checkpoint are
+under ignored `runs/qwen_masked_ppo_pilot/`. Retain them through the first
+multi-seed comparison, then retire regenerable smoke-test artifacts.
