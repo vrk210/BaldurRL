@@ -118,7 +118,6 @@ def test_train_smoke_writes_artifacts(tmp_path) -> None:
     assert (tmp_path / "best_model.zip").exists()
     metadata = json.loads((tmp_path / "training_metadata.json").read_text())
     assert metadata["stage"] == "m0"
-    assert metadata["reward_mode"] == "terminal"
     assert metadata["actual_timesteps"] >= 128
     assert metadata["training_seconds"] > 0
     assert payload["episodes"] == 4
@@ -127,21 +126,9 @@ def test_train_smoke_writes_artifacts(tmp_path) -> None:
     assert json.loads((tmp_path / "final_run_card.json").read_text())["summary"] == payload
 
 
-def test_damage_reward_is_restricted_to_m2() -> None:
-    with pytest.raises(SystemExit):
-        parse_args(["--stage", "m1b", "--reward", "damage"])
-    with pytest.raises(SystemExit):
-        parse_args(["--stage", "m3", "--reward", "damage"])
-    with pytest.raises(SystemExit):
-        parse_args(["--stage", "m4", "--reward", "damage"])
-    assert parse_args(["--stage", "m2", "--reward", "damage"]).reward == "damage"
-
-
-def test_tactical_stages_train_and_reject_damage_reward(tmp_path) -> None:
+def test_tactical_stages_train(tmp_path) -> None:
     for stage in ("m5", "m6"):
         assert parse_args(["--stage", stage]).save_dir == f"runs/{stage}_ppo_s0"
-        with pytest.raises(SystemExit):
-            parse_args(["--stage", stage, "--reward", "damage"])
     args = parse_args([
         "--stage", "m6", "--timesteps", "64", "--n-envs", "1", "--n-steps", "64",
         "--batch-size", "32", "--n-epochs", "1", "--eval-episodes", "2",

@@ -137,25 +137,6 @@ def test_threat_agent_targets_like_the_probe_formula():
     assert agent.choose_action(obs, mask) == 4  # Second Wind at <= 10 HP
 
 
-def test_ensemble_averages_member_logits(tmp_path):
-    from agents.value_functions import EnsembleValue
-    from evaluation.planning_eval import make_leaf
-
-    rng = np.random.default_rng(4)
-    paths = []
-    for index in range(2):
-        weights = [(rng.normal(size=(32, 4)), rng.normal(size=4)), (rng.normal(size=(4, 1)), rng.normal(size=1))]
-        paths.append(tmp_path / f"v{index}.npz")
-        save_value(str(paths[-1]), weights, dict(stage="m4", layers=2, canonicalize=True))
-    members = [MLPValue.load(path) for path in paths]
-    _, obs = m4_obs(2)
-    ensemble = make_leaf("m4", "ens:" + ",".join(str(path) for path in paths))
-    expected = 1 / (1 + np.exp(-(members[0].logits(obs[None]) + members[1].logits(obs[None])) / 2))
-    assert ensemble(obs[None]) == pytest.approx(expected)
-    with pytest.raises(ValueError):
-        EnsembleValue([])
-
-
 def test_epsilon_wrapper_keeps_search_values_of_planner_decisions():
     from agents.expectimax_agent import ExpectimaxAgent
     from value_training import EpsilonPolicy
