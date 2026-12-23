@@ -4,7 +4,6 @@ Script Extender has no documented rename API. Lua writes .pending JSON followed
 by a .ready byte count. Run one publisher per session on a local filesystem.
 """
 
-import json
 import os
 import re
 import stat
@@ -13,6 +12,7 @@ import time
 from argparse import ArgumentParser
 from pathlib import Path
 
+import json_io
 from .serialization import parse_record
 
 
@@ -67,7 +67,7 @@ def publish_ready(
         if len(payload) != int(completion):
             raise ValueError(f"Completed record byte count mismatch: {pending}")
         try:
-            record = parse_record(json.loads(payload))
+            record = parse_record(json_io.loads(payload))
         except (ValueError, UnicodeError, TypeError) as exc:
             raise ValueError(f"Invalid completed record in {pending}: {exc}") from exc
         if record.sequence != int(match[1]):

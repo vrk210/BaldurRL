@@ -11,7 +11,8 @@ from agents.value_functions import MLPValue, RaceValue, make_layout, value_featu
 from combat.stages import make_env
 from evaluation.evaluate import evaluate
 from evaluation.planning_eval import run_chunk, summarize
-from value_training import EpsilonPolicy, collect, save_value
+import json_io
+from value_training import EpsilonPolicy, collect, fit, save_value
 
 
 def m4_obs(seed=0):
@@ -45,6 +46,10 @@ def test_mlp_value_round_trip_and_canonical_inputs(tmp_path):
     save_value(str(tmp_path / "after.npz"), weights, dict(stage="m4", layers=2, afterstate=True))
     with pytest.raises(ValueError, match="after.npz: afterstate"):
         MLPValue.load(tmp_path / "after.npz")
+    arrays = {f"{kind}{i}": array for i, layer in enumerate(weights) for kind, array in zip("wb", layer)}
+    np.savez(tmp_path / "dup.npz", meta='{"stage": "m4", "layers": 2, "layers": 1}', **arrays)
+    with pytest.raises(ValueError, match="dup.npz: invalid metadata: Duplicate JSON field 'layers'"):
+        MLPValue.load(tmp_path / "dup.npz")
     _, obs = m4_obs(3)
     expected_hidden = np.maximum(value_features(layout, obs[None]) @ weights[0][0] + weights[0][1], 0)
     expected = 1 / (1 + np.exp(-(expected_hidden @ weights[1][0] + weights[1][1])[:, 0]))
@@ -57,6 +62,50 @@ def test_mlp_value_round_trip_and_canonical_inputs(tmp_path):
     active_changed[2] = 0
     assert not np.allclose(value_features(layout, active_changed[None]), value_features(layout, obs[None]))
     assert np.all(value_features(layout, obs[None]) <= 1.0)
+
+
+@pytest.mark.parametrize("good_epochs", [2, 0])
+def test_fit_stops_where_training_diverges(monkeypatch, good_epochs):
+    import torch
+
+    data = collect("m4", M4ThreatAwareAgent(), range(500, 503))
+
+    class Diverging(torch.optim.AdamW):
+        """One step per epoch (batch = all data); weights turn NaN after the good epochs."""
+        steps = 0
+
+        def step(self, closure=None):
+            result = super().step(closure)
+            Diverging.steps += 1
+            if Diverging.steps > good_epochs:
+                with torch.no_grad():
+                    for group in self.param_groups:
+                        for parameter in group["params"]:
+                            parameter.fill_(float("nan"))
+            return result
+
+    monkeypatch.setattr(torch.optim, "AdamW", Diverging)
+    options = dict(hidden=[8], epochs=5, batch_size=len(data["win"]), lr=1e-3, weight_decay=0.0, seed=0, threads=1)
+    if not good_epochs:
+        with pytest.raises(ValueError, match="No usable epoch: the loss was not finite from epoch 0 on"):
+            fit("m4", data, data, **options)
+        return
+    weights, info = fit("m4", data, data, **options)
+    assert Diverging.steps == good_epochs + 1  # training stopped at the first diverged epoch
+    assert info["diverged_at_epoch"] == good_epochs
+    assert [row["epoch"] for row in info["history"]] == list(range(good_epochs))
+    assert all(np.all(np.isfinite(array)) for layer in weights for array in layer)
+    json_io.dumps(info)
+
+
+def test_fit_refuses_empty_data_and_zero_epochs():
+    data = collect("m4", M4ThreatAwareAgent(), range(500, 501))
+    options = dict(hidden=[8], batch_size=8, lr=1e-3, weight_decay=0.0, seed=0, threads=1)
+    empty = {key: value[:0] for key, value in data.items()}
+    with pytest.raises(ValueError, match="fit needs non-empty data; got .* training and 0 validation rows"):
+        fit("m4", data, empty, epochs=1, **options)
+    with pytest.raises(ValueError, match="fit needs at least one epoch"):
+        fit("m4", data, data, epochs=0, **options)
 
 
 def test_collect_labels_every_decision_with_the_episode_outcome():

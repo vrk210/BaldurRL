@@ -8,11 +8,13 @@ on:
       - ".github/workflows/windows-harness.yml"
       - "bg3/h0/**"
       - "integration/**"
+      - "json_io.py"
       - "scripts/windows/**"
       - "tests/test_bg3_h0_lua.py"
       - "tests/test_windows_preflight.py"
       - "tests/test_session_runner.py"
       - "tests/test_encounter_trial.py"
+      - "tests/test_json_io.py"
       - "tests/test_integration_*.py"
       - "requirements-harness-test.txt"
   pull_request:
@@ -20,11 +22,13 @@ on:
       - ".github/workflows/windows-harness.yml"
       - "bg3/h0/**"
       - "integration/**"
+      - "json_io.py"
       - "scripts/windows/**"
       - "tests/test_bg3_h0_lua.py"
       - "tests/test_windows_preflight.py"
       - "tests/test_session_runner.py"
       - "tests/test_encounter_trial.py"
+      - "tests/test_json_io.py"
       - "tests/test_integration_*.py"
       - "requirements-harness-test.txt"
 
@@ -59,7 +63,8 @@ jobs:
             "tests/test_bg3_h0_lua.py",
             "tests/test_windows_preflight.py",
             "tests/test_session_runner.py",
-            "tests/test_encounter_trial.py"
+            "tests/test_encounter_trial.py",
+            "tests/test_json_io.py"
           )
           $testFiles += @(Get-ChildItem -LiteralPath tests -Filter "test_integration_*.py" | ForEach-Object { $_.FullName })
           python -m pytest @testFiles

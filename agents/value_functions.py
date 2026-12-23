@@ -15,12 +15,12 @@ comparisons are cached in docs/RESULTS.md.
 
 """
 
-import json
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 
+import json_io
 from combat.damage import DamageSpec
 from combat.distributions import mean_attack_damage, second_wind_healing_distribution
 from combat.stages import make_env
@@ -190,7 +190,10 @@ class MLPValue:
     def load(cls, path: str | Path) -> "MLPValue":
         path = Path(path)
         data = np.load(path)
-        meta = json.loads(str(data["meta"]))
+        try:
+            meta = json_io.loads(str(data["meta"]))
+        except ValueError as exc:
+            raise ValueError(f"{path}: invalid metadata: {exc}") from exc
         layers = [(data[f"w{i}"], data[f"b{i}"]) for i in range(meta["layers"])]
         if meta.get("afterstate", False):
             raise ValueError(f"{path}: afterstate value networks are no longer supported")

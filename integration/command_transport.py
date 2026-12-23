@@ -2,19 +2,19 @@
 
 from contextlib import contextmanager
 from dataclasses import replace
-import json
 import os
 from pathlib import Path
 import tempfile
 from typing import Any, Callable, Iterator, TypeVar
 
+import json_io
 from .commands import (
     ActionCommand, AcknowledgementStatus, CommandAcknowledgement,
     PostExecutionObservation, parse_post_execution_observation,
     parse_acknowledgement, parse_command, validate_command,
 )
 from .reader import RecordDirectoryReader, validate_sequence
-from .serialization import Record, strict_json_loads
+from .serialization import Record
 from .schema import GameSnapshot
 
 
@@ -24,8 +24,12 @@ T = TypeVar("T")
 def read_protocol_record(path: Path, parser: Callable[[Any], T]) -> T:
     """Read strict JSON and retain the source path in validation errors."""
     try:
-        return parser(strict_json_loads(path.read_text(encoding="utf-8")))
-    except (OSError, UnicodeError, ValueError, TypeError) as exc:
+        value = json_io.load(path)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"Invalid protocol record: {exc}") from exc
+    try:
+        return parser(value)
+    except (ValueError, TypeError) as exc:
         raise ValueError(f"Invalid protocol record in {path}: {exc}") from exc
 
 
@@ -35,7 +39,7 @@ def publish_protocol_record(path: Path, payload: dict[str, Any]) -> None:
     The temp file is on the destination filesystem. Hard linking exposes only
     the fully written file and fails if the final name already exists.
     """
-    data = json.dumps(payload, indent=2, allow_nan=False) + "\n"
+    data = json_io.dumps(payload, indent=2) + "\n"
     descriptor, temporary = tempfile.mkstemp(prefix=".pending-", suffix=".tmp", dir=path.parent)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as stream:

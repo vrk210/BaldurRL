@@ -1,10 +1,5 @@
-"""Explicit version-one JSON parsing for passive BG3 observations.
+"""Explicit version-one record decoding and encoding for passive BG3 observations."""
 
-`strict_json_loads` is the strict JSON parser that protocol records and trial
-files are read with.
-"""
-
-import json
 from math import isfinite
 from typing import Any, Mapping
 
@@ -16,24 +11,6 @@ from .schema import (
 
 
 Record = GameSnapshot | GameEvent
-
-
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"Duplicate JSON field {key!r}")
-        result[key] = value
-    return result
-
-
-def _invalid_constant(value: str) -> None:
-    raise ValueError(f"Nonstandard JSON constant {value}")
-
-
-def strict_json_loads(text: str) -> Any:
-    """Parse JSON, rejecting duplicate fields and the NaN/Infinity literals."""
-    return json.loads(text, object_pairs_hook=_unique_object, parse_constant=_invalid_constant)
 
 
 def record_to_dict(record: Record) -> dict[str, Any]:

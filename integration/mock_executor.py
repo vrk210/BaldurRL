@@ -2,10 +2,10 @@
 
 from argparse import ArgumentParser
 from dataclasses import replace
-import json
 from pathlib import Path
 from uuid import uuid4
 
+import json_io
 from .command_transport import CommandSession, publish_protocol_record, read_protocol_record
 from .commands import (
     COMMAND_SCHEMA_VERSION, ActionCommand, ActionType, AcknowledgementStatus,
@@ -90,15 +90,15 @@ def run_demo(directory: str | Path) -> tuple[ActionCommand, tuple[CommandAcknowl
         expected_combat_id=observed.combat.combat_id, ability_id=candidate.ability_id,
         target_entity_id=candidate.target_entity_id, target_position=candidate.target_position,
     )
-    print("observation:", json.dumps(observed.to_dict()))
+    print("observation:", json_io.dumps(observed.to_dict()))
     session.publish_command(command)
-    print("selected command:", json.dumps(command.to_dict()))
+    print("selected command:", json_io.dumps(command.to_dict()))
     executor = MockExecutor(session)
     accepted = executor.receive()
     for acknowledgement in accepted:
-        print("mock acknowledgement:", json.dumps(acknowledgement.to_dict()))
+        print("mock acknowledgement:", json_io.dumps(acknowledgement.to_dict()))
     resolved = executor.finish(command.command_id)
-    print("mock result:", json.dumps(resolved.to_dict()))
+    print("mock result:", json_io.dumps(resolved.to_dict()))
     # Initiate a separate synthetic capture only after observing the result.
     # State stays unchanged because this mock does not implement mechanics.
     post_observation = replace(synthetic_observation(), sequence=2)
@@ -108,7 +108,7 @@ def run_demo(directory: str | Path) -> tuple[ActionCommand, tuple[CommandAcknowl
         "Synthetic fixture capture initiated after observing the mock terminal result",
     )
     session.publish_post_execution_observation(confirmation)
-    print("post-execution observation confirmation:", json.dumps(confirmation.to_dict()))
+    print("post-execution observation confirmation:", json_io.dumps(confirmation.to_dict()))
     return command, (*accepted, resolved)
 
 

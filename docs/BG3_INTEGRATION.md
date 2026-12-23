@@ -60,7 +60,7 @@ python -m integration.mock_h0 runs/h0-mock
 python -m integration.inspect_records runs/h0-mock
 ```
 
-One record directory represents one collector session / sequence namespace. For H0, a restarted collector should start a new output directory rather than reuse sequence IDs in an existing directory. `RecordDirectoryReader(directory).read_all()` returns all available records sorted by embedded sequence, and `validate_all()` reports gaps from sequence 1. Duplicate IDs and invalid JSON or schema records raise errors naming the offending file. Record files are treated as immutable after a successful read.
+One record directory represents one collector session / sequence namespace. For H0, a restarted collector should start a new output directory rather than reuse sequence IDs in an existing directory. `RecordDirectoryReader(directory).read_all()` returns all available records sorted by embedded sequence, and `validate_all()` reports gaps from sequence 1. Duplicate IDs, invalid JSON (including duplicate fields and `NaN`/`Infinity`) and invalid schema records raise errors naming the offending file; the publisher refuses the same invalid JSON and schema records. Record files are treated as immutable after a successful read.
 
 `reconstruct_intervals()` creates a `SnapshotInterval(before, events, after)` between consecutive snapshots. An interval is **not necessarily one decision**. Trailing events after the last snapshot remain in the raw stream and are not placed in a completed interval. `controlled_action()` checks only ability-use events whose `actor_id` matches the requested entity. Multiple events with the same non-null `story_action_id` are treated as one attempted action; a targeted event is preferred over a position event, which is preferred over a generic event. Distinct IDs, multiple events without an ID, or conflicting target and position events raise `AmbiguousActionError`; no match returns `None`. Raw interval events are preserved. This correlation rule needs live verification. It does not infer rewards, legal actions, or policy labels.
 
@@ -116,8 +116,8 @@ positions may be omitted or `null`; the serializer emits explicit `null` values.
 `parse_command()`, `parse_acknowledgement()`, and
 `parse_post_execution_observation()` reject unknown fields, missing
 required fields, unsupported versions, wrong types, unknown enum values, and
-inconsistent targets. Transport JSON loading additionally rejects duplicate
-object keys and nonstandard `NaN`/`Infinity` constants. File errors name the path.
+inconsistent targets. All JSON is read and written through `json_io`, which
+rejects duplicate object keys and `NaN`/`Infinity`. File errors name the path.
 Malformed inbox records fail closed with a validation error, rather than emitting
 an acknowledgement for an untrusted or unparseable command ID.
 

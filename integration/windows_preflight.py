@@ -9,7 +9,6 @@ Settings and load orders are inspected only, never changed.
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import platform
 import sys
@@ -17,6 +16,8 @@ import xml.etree.ElementTree as ET
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Sequence
+
+import json_io
 
 
 SCHEMA_VERSION = 1
@@ -57,8 +58,8 @@ def _json_object(path: Path, name: str) -> tuple[dict[str, object] | None, Check
     if not path.is_file():
         return None, _check(name, "missing", "file does not exist", path, f"Create or install {path.name}, then rerun preflight.")
     try:
-        value = json.loads(path.read_text(encoding="utf-8-sig"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        value = json_io.load(path)
+    except (OSError, UnicodeError, ValueError) as exc:
         return None, _check(name, "error", f"invalid JSON: {exc}", path, f"Repair {path.name} as valid JSON, then rerun preflight.")
     if not isinstance(value, dict):
         return None, _check(name, "error", "JSON root is not an object", path, f"Change {path.name} to contain a JSON object.")
@@ -242,7 +243,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     report = run_preflight(args.game_dir, script_extender_root=args.script_extender_root, modsettings=args.modsettings)
     if args.json:
-        print(json.dumps(report, indent=2, sort_keys=True))
+        print(json_io.dumps(report, indent=2, sort_keys=True))
     else:
         _print_human(report)
     return 0 if report["static_ready"] else 1

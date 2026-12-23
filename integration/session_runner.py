@@ -20,7 +20,6 @@ Health describes offline schema validity, never live completeness or legality.
 from __future__ import annotations
 
 import hashlib
-import json
 import math
 import os
 import subprocess
@@ -31,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+import json_io
 from .publish import file_signature, publish_ready
 from .reader import RecordDirectoryReader, validate_sequence
 from .schema import GameEvent, GameSnapshot
@@ -154,7 +154,7 @@ def _archive_content_addressed(
 
 def _atomic_json(path: Path, value: dict[str, Any]) -> None:
     _ensure_directory(path.parent)
-    payload = (json.dumps(value, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    payload = (json_io.dumps(value, indent=2, sort_keys=True) + "\n").encode("utf-8")
     temporary: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".pending", delete=False) as handle:
@@ -371,9 +371,9 @@ class SessionRunner:
             raise ValueError(f"Manifest must not be a symlink: {manifest_path}")
         if manifest_path.exists():
             try:
-                prior = json.loads(manifest_path.read_text(encoding="utf-8"))
-            except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-                raise ValueError(f"Invalid existing manifest {manifest_path}: {exc}") from exc
+                prior = json_io.load(manifest_path)
+            except (OSError, UnicodeError, ValueError) as exc:
+                raise ValueError(f"Invalid existing manifest: {exc}") from exc
             expected = str(source)
             if (not isinstance(prior, dict) or not isinstance(prior.get('source'), dict)
                     or prior['source'].get('session_path') != expected):
@@ -568,7 +568,7 @@ def main() -> None:
             while True:
                 for report in runner.poll():
                     failed = failed or report['state'] == 'failed'
-                    print(json.dumps(report, sort_keys=True), flush=True)
+                    print(json_io.dumps(report, sort_keys=True), flush=True)
                 if args.once:
                     break
                 time.sleep(args.poll_interval)
