@@ -53,7 +53,7 @@ def make_policy(stage: str, name: str, *, model: str | None = None, leaf: str | 
         from evaluation.evaluate import SB3Policy
 
         torch.set_num_threads(1)
-        return SB3Policy(MaskablePPO.load(model, device="cpu"), deterministic=True)
+        return SB3Policy(MaskablePPO.load(model, device="cpu"))
     if name == "expectimax":
         from agents.expectimax_agent import ExpectimaxAgent
 
@@ -123,8 +123,8 @@ def _merge_counts(counts) -> dict[str, int]:
     return dict(sorted(merged.items()))
 
 
-def evaluate_parallel(stage: str, spec: dict, seeds: list[int], workers: int, chunks: int | None = None) -> list[dict]:
-    chunks = chunks or max(1, workers * 4)
+def evaluate_parallel(stage: str, spec: dict, seeds: list[int], workers: int) -> list[dict]:
+    chunks = max(1, workers * 4)
     parts = [list(part) for part in np.array_split(np.array(seeds), chunks) if len(part)]
     parts = [[int(seed) for seed in part] for part in parts]
     if workers <= 1:

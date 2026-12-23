@@ -171,13 +171,12 @@ class EvaluationSummary:
 class SB3Policy:
     """Adapter for a MaskablePPO-like model using the same policy interface."""
 
-    def __init__(self, model: Any, deterministic: bool = True) -> None:
+    def __init__(self, model: Any) -> None:
         self.model = model
-        self.deterministic = deterministic
 
     def choose_action(self, observation: np.ndarray, action_mask: np.ndarray) -> int:
         result = self.model.predict(
-            observation, action_masks=action_mask, deterministic=self.deterministic
+            observation, action_masks=action_mask, deterministic=True
         )
         action = result[0] if isinstance(result, tuple) else result
         array = np.asarray(action)
@@ -369,7 +368,7 @@ def main() -> None:
                 parser.error("--rollout-policy ppo requires --model")
             from sb3_contrib import MaskablePPO
             model = MaskablePPO.load(args.model)
-            continuation_factory = lambda seed: SB3Policy(model, deterministic=True)
+            continuation_factory = lambda seed: SB3Policy(model)
         else:
             continuation_factory = lambda seed: make_heuristic_agent(args.stage, args.heuristic_variant)
         agent = RolloutAgent(
@@ -390,7 +389,7 @@ def main() -> None:
         if args.model is None:
             parser.error("--agent ppo requires --model")
         from sb3_contrib import MaskablePPO
-        agent = SB3Policy(MaskablePPO.load(args.model), deterministic=True)
+        agent = SB3Policy(MaskablePPO.load(args.model))
     elif args.agent == "heuristic":
         agent = make_heuristic_agent(args.stage, args.heuristic_variant)
     else:

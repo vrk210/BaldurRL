@@ -81,7 +81,7 @@ class M0EvalCallback(BaseCallback):
             self.num_timesteps // self.eval_freq + 1
         ) * self.eval_freq
         summary = evaluate(
-            SB3Policy(self.model, deterministic=True), self.eval_seeds, stage=self.stage
+            SB3Policy(self.model), self.eval_seeds, stage=self.stage
         )
         self.logger.record(f"{self.stage}_eval/win_rate", summary.win_rate)
         self.logger.record(f"{self.stage}_eval/mean_rounds", summary.mean_rounds)
@@ -193,7 +193,7 @@ def train(args: Namespace) -> dict[str, Any]:
 
     trace_path = save_dir / "final_eval_traces.jsonl"
     summary = evaluate(
-        SB3Policy(model, deterministic=True), eval_seeds,
+        SB3Policy(model), eval_seeds,
         trace_path=trace_path, stage=args.stage,
     )
     payload = summary.as_dict()

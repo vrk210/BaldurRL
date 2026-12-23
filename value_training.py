@@ -131,13 +131,13 @@ def fit(stage: str, train: dict, val: dict, *, hidden: list[int], epochs: int,
     return best[1], dict(history=history, best_epoch=best[2], best_val_bce_outcome=best[0])
 
 
-def fit_race(stage: str, data: dict, iterations: int = 50) -> tuple[float, float]:
+def fit_race(stage: str, data: dict) -> tuple[float, float]:
     """Two-parameter logistic calibration of the race margin to episode outcomes."""
     margin = RaceValue(stage).margin(data["observations"])
     y = data["win"].astype(np.float64)
     x = np.stack([margin, np.ones_like(margin)], axis=1)
     theta = np.zeros(2)
-    for _ in range(iterations):
+    for _ in range(50):
         p = 1.0 / (1.0 + np.exp(-x @ theta))
         gradient = x.T @ (y - p)
         hessian = (x * (p * (1 - p))[:, None]).T @ x
@@ -215,7 +215,7 @@ def main() -> None:
         weights, info = fit(args.stage, train, val, hidden=args.hidden, epochs=args.epochs,
                             batch_size=args.batch_size, lr=args.lr, weight_decay=args.weight_decay,
                             seed=args.seed, threads=args.threads)
-        meta = dict(stage=args.stage, layers=len(weights), canonicalize=True, feature_set="obs", hidden=args.hidden,
+        meta = dict(stage=args.stage, layers=len(weights), hidden=args.hidden,
                     train=args.train, val=args.val, train_samples=int(len(train["win"])),
                     **{k: v for k, v in info.items() if k != "history"})
         save_value(args.out, weights, meta)

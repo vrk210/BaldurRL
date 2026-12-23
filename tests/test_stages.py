@@ -6,7 +6,6 @@ import numpy as np
 import pytest
 from numpy.random import Generator
 
-from combat.actions import Action
 from combat.characters import Character
 from combat.env import MAX_ROUNDS
 from combat.mechanics import AttackResult, use_attack, use_cleave
