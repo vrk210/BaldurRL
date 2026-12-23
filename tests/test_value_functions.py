@@ -36,22 +36,37 @@ def test_race_value_is_a_monotone_probability():
         assert 0 < RaceValue(stage)(stage_obs[None])[0] < 1
 
 
+def test_value_network_trained_for_another_stage_is_refused(tmp_path):
+    weights = [(np.zeros((32, 1)), np.zeros(1))]
+    save_value(str(tmp_path / "v.npz"), weights, dict(stage="m4", layers=1))
+    with pytest.raises(ValueError, match="v.npz: the network was trained for stage m4, but is used at stage m2"):
+        MLPValue.load(tmp_path / "v.npz", stage="m2")
+
+
+def test_value_functions_refuse_observations_from_another_stage():
+    # 63 rows of 32-value m4 observations would reshape cleanly into one 63-value m5 row each.
+    m4_rows = np.zeros((63, 32))
+    message = r"Observations of shape \(63, 32\) are not from stage m5, whose observations have 63 values"
+    with pytest.raises(ValueError, match=message):
+        value_features(make_layout("m5"), m4_rows)
+    with pytest.raises(ValueError, match=message):
+        RaceValue("m5").margin(m4_rows)
+
+
 def test_mlp_value_round_trip_and_canonical_inputs(tmp_path):
     rng = np.random.default_rng(0)
     layout = make_layout("m4")
     weights = [(rng.normal(size=(32, 8)), rng.normal(size=8)), (rng.normal(size=(8, 1)), rng.normal(size=1))]
     path = tmp_path / "v.npz"
     save_value(str(path), weights, dict(stage="m4", layers=2))
-    value = MLPValue.load(path, "m4")
-    with pytest.raises(ValueError, match="v.npz: the network was trained for stage m4, but is used at stage m2"):
-        MLPValue.load(path, "m2")
+    value = MLPValue.load(path, stage="m4")
     save_value(str(tmp_path / "after.npz"), weights, dict(stage="m4", layers=2, afterstate=True))
     with pytest.raises(ValueError, match="after.npz: afterstate"):
-        MLPValue.load(tmp_path / "after.npz", "m4")
+        MLPValue.load(tmp_path / "after.npz", stage="m4")
     arrays = {f"{kind}{i}": array for i, layer in enumerate(weights) for kind, array in zip("wb", layer)}
     np.savez(tmp_path / "dup.npz", meta='{"stage": "m4", "layers": 2, "layers": 1}', **arrays)
     with pytest.raises(ValueError, match="dup.npz: invalid metadata: Duplicate JSON field 'layers'"):
-        MLPValue.load(tmp_path / "dup.npz", "m4")
+        MLPValue.load(tmp_path / "dup.npz", stage="m4")
     _, obs = m4_obs(3)
     expected_hidden = np.maximum(value_features(layout, obs[None]) @ weights[0][0] + weights[0][1], 0)
     expected = 1 / (1 + np.exp(-(expected_hidden @ weights[1][0] + weights[1][1])[:, 0]))

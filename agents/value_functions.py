@@ -34,6 +34,7 @@ class _Layout:
     """Column indices of ally and enemy fields for one stage, plus preset stats."""
 
     def __init__(self, stage: str) -> None:
+        self.stage = stage
         env = make_env(stage)
         env.reset(seed=0)
         fields = list(env.observation_fields)
@@ -80,6 +81,14 @@ class _Layout:
     def actor(self, obs: np.ndarray) -> np.ndarray:
         return obs[:, self.actor_col].astype(int) if self.actor_col >= 0 else np.zeros(len(obs), dtype=int)
 
+    def rows(self, observations: np.ndarray) -> np.ndarray:
+        """Observations as float rows; refuses observations from another stage."""
+        obs = np.asarray(observations, dtype=np.float64)
+        if obs.shape[-1:] != self.high.shape:
+            raise ValueError(f"Observations of shape {obs.shape} are not from stage {self.stage}, "
+                             f"whose observations have {len(self.high)} values")
+        return obs.reshape(-1, len(self.high))
+
 
 @lru_cache(maxsize=None)
 def _expected_heal(deficit: int) -> float:
@@ -111,7 +120,7 @@ class RaceValue:
         self.bias = bias
 
     def margin(self, observations: np.ndarray) -> np.ndarray:
-        obs = np.asarray(observations, dtype=np.float64).reshape(-1, len(self.layout.high))
+        obs = self.layout.rows(observations)
         n = len(obs)
         layout = self.layout
         ally = layout.ally
@@ -187,7 +196,7 @@ class MLPValue:
         self.weights = [(np.asarray(w, dtype=np.float64), np.asarray(b, dtype=np.float64)) for w, b in weights]
 
     @classmethod
-    def load(cls, path: str | Path, stage: str) -> "MLPValue":
+    def load(cls, path: str | Path, *, stage: str) -> "MLPValue":
         """Load a saved network, refusing one trained for a stage other than ``stage``."""
         path = Path(path)
         data = np.load(path)
@@ -216,7 +225,7 @@ class MLPValue:
 
 def value_features(layout: _Layout, observations: np.ndarray) -> np.ndarray:
     """Observations divided by the observation-space highs, canonicalized as in `MLPValue`."""
-    obs = np.asarray(observations, dtype=np.float64).reshape(-1, len(layout.high)).copy()
+    obs = layout.rows(observations).copy()
     if layout.actor_col >= 0:
         actor = layout.actor(obs)
         for slot in range(layout.n_allies):

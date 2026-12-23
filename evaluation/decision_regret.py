@@ -213,7 +213,7 @@ def make_reference(stage: str) -> M2ExactGrader | ExpectimaxAgent:
         return ExpectimaxAgent(
             "m4",
             depth=M4_REFERENCE_DEPTH,
-            leaf_value=MLPValue.load(_M4_REFERENCE_LEAF_PATH, "m4"),
+            leaf_value=MLPValue.load(_M4_REFERENCE_LEAF_PATH, stage="m4"),
             node_budget=M4_REFERENCE_NODE_BUDGET,
         )
     raise ValueError(f"Unsupported grading stage {stage!r}; expected 'm2' or 'm4'")
