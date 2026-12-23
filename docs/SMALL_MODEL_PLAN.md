@@ -38,11 +38,12 @@ dialogue, exploration and navigation.
   `archive/m4-policy-review-2026-12-22`): frozen Qwen2.5-1.5B features feed small
   trained heads, warm-started by imitation, then MaskablePPO. What this plan
   builds on:
-  - every frozen-Qwen PPO run took only 24 Adam steps, so RL was effectively
-    untested, and continuing one checkpoint regressed it to passing up legal
-    attacks;
-  - every policy comparison used 24 fights, a 95% interval of about ±18–20
-    points;
+  - the initial frozen-Qwen PPO runs took 24 Adam steps each (768 decisions,
+    read from the saved optimizer state), so RL was effectively untested;
+    continuing one to 56 steps (1,792 decisions) dropped its held-out wins from
+    9/24 to 4/24 as it began passing up legal attacks;
+  - the frozen-Qwen policies were compared on 24 fights, a 95% interval of about
+    ±18–20 points (the compact-observation PPO/DQN comparison used 1,000);
   - the displayed menu order moved the model's choices;
   - raw state reaches the scorer alongside the Qwen features
     (`experiments/m4/permutation_invariant/run.py:60` and
@@ -148,8 +149,8 @@ Combat waits for the model. Outside combat the world keeps running while the mod
 thinks (the Esc menu doesn't pause BG3, *TODO_VERIFY*), so it needs a fast local
 model.
 
-Some turns belong to the game: Goaded, Commanded and Confused characters are
-played by its AI, and Surprised turns pass by themselves (*TODO_VERIFY*).
+Some turns belong to the game
+([turns](GAME_KNOWLEDGE.md#turns-reach-and-reactions), *TODO_VERIFY*).
 *Proposed:* the record notes who controls each turn; on a turn the game plays,
 the model is not asked and no training sample is logged.
 
@@ -182,6 +183,10 @@ recomputation against the UI before it is trusted.
   was forgotten for three rounds.
 - **Never truncate enemy turns** from what happened since the last step: 264 of
   283 truncated results were in fights, and the rows cut were the enemies' turns.
+- **Give the full candidate list every step,** in terse rows (`e12 Goblin
+  7/12 4.5m`). Terse rows saved about 20% of tokens with no facts lost, but
+  shortcuts such as "actions as listed before" assume a memory a small model
+  lacks.
 - **Build candidates from the game's own list,** under its own names, with each
   upcast and variant a separate candidate. A tabletop Dodge that BG3 lacks was
   once suggested, and spell variants failed across several sessions.
@@ -231,7 +236,7 @@ a free-text reason, with:
 |---|---|
 | `reason_code` | The game's own outcome or refusal code (from `SpellCastOutcome.Result`, *TODO_VERIFY*), not our paraphrase |
 | `spent` | What the action used: action, bonus action, movement, spell slot, item; read from state differences |
-| `roll` | The attack or save roll and its total, when there was one (from `SpellCastRolls`, *TODO_VERIFY*) |
+| `roll` | The attack or save roll and its total, when there was one, shown only if the game shows it to the player; otherwise it stays in logs and labels (from `SpellCastRolls`, *TODO_VERIFY*) |
 | `changes` | The state difference: HP, conditions, positions, deaths |
 | `moved_m`, `stopped`, `movement_left_m` | For moves: distance covered, why it stopped early, movement left |
 
@@ -282,6 +287,11 @@ rate.
   records.
 
 ### Records
+
+*Proposed:* events are captured with listeners and sequence numbers, and no
+training target depends on event order, which varied between loads
+([orders and events](GAME_KNOWLEDGE.md#orders-and-events), *TODO_VERIFY*). An
+episode with repeated `NotStarted` results is discarded, not trained on.
 
 *Decided.* One trajectory format for teacher, student and planner:
 
@@ -415,6 +425,10 @@ The cheaper path the owner asked for:
   run of refused actions), the teacher plays a short stretch, and that stretch
   becomes training data. You pay for the hard moments only. Sample ordinary
   student states alongside the stuck ones, or the data covers only failure.
+
+*Proposed:* script-generated real-game fights add volume only if each start
+state is read back and passes a check
+([dice, pause and resets](GAME_KNOWLEDGE.md#dice-pause-and-resets), *TODO_VERIFY*).
 
 The first real-game experiment is cheap: give the tool-equipped student the opening
 chapter and see how far it gets. That baseline decides how much teacher data is
@@ -646,7 +660,8 @@ teacher and planner labels compared in the simulator.
    - **traps** (*unverified*): naive "damage type did little" flags were nearly
      all false (about 80 over 30 sessions), so require at least 3 non-killing
      hits doing under half of what the same attack did elsewhere; polling
-     undercounts downs (21 of 35), so count them from events; paired matches
+     undercounts downs ([orders and events](GAME_KNOWLEDGE.md#orders-and-events)),
+     so count them from events; paired matches
      share dice, so resample by pair, not by match.
 6. **A ledger of guesses about the engine,** each naming the live check that
    settles it, and a first-session script with `--check` and `--dry-run` modes so a
@@ -677,6 +692,16 @@ made mid-fight on our own turn. Every load is verified with a marker and
 followed by purging Osiris task queues, saves are sorted by their own time
 rather than file dates, and each launch is health-checked
 ([reset traps](GAME_KNOWLEDGE.md#dice-pause-and-resets), *TODO_VERIFY*).
+
+*Proposed* for the offline fake and probes: the fake learns our extender's
+connection rules in the first live session (a rule found late, such as one
+debugger client only, forces rework); every live bug becomes an offline test
+with the live numbers; a probe makes no model calls, runs on a throwaway save,
+writes one evidence file per question and decides its verdict with a pure
+function tested offline, and never samples per tick (one stalled the game
+5.9–7.5 s a tick); a check that a finished session's own logs can settle is
+settled from them, with no game running. Avoid writing engine internals, tests
+that can reach a live game's port, and test matrices nobody runs.
 
 The passive capture (items 1–2) needs only the PC, so it can start whenever
 Windows is available, alongside Gate 1.

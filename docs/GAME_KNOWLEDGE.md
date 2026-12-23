@@ -111,10 +111,10 @@ Another LLM harness reported these, observed on Patch 8 Hotfix 11 (Steam build 2
 ### Orders and events
 
 - In combat, a cast not started after 3 s (8 s for jumps) is lost. Orders drop right after the caster is hit or while an enemy reaction plays. An automatic re-send 1 s after a Counterspell bought two casts for one action.
-- Success and failure events mislead: `CastSpellFailed` (Canceled) can follow a hit that landed, hovering a spell emits `CastSpellFailed`, and a late hit can be credited to the next order. StoryActionID is 0 for bombs, and hits land up to 1.5 s after the cast. A Throw's hits arrived 10 ms before its `CastedSpell` on one load and 224 ms after it on the next.
+- Success and failure events mislead: `CastSpellFailed` (Canceled) can follow a hit that landed, hovering a spell emits `CastSpellFailed`, and a late hit can be credited to the next order. StoryActionID is optional and is 0 for bombs, and hits land up to 1.5 s after the cast. A Throw's hits arrived 10 ms before its `CastedSpell` on one load and 224 ms after it on the next.
 - The report says miss and critical-hit events may not fire in practice (a miss showed as a 0-damage row, or as nothing). `MissedBy` and `CriticalHitBy` exist (`VERIFIED_API` above); the [H0 live checklist](../bg3/h0/README.md#live-verification-acceptance-checks-all-pending) checks that they fire.
-- A 15 s poll recorded 21 of 35 downs.
-- Extender builds fail differently and silently. On a Linux port, creation events arrived a tick late and the roll-finished and DealDamage events never fired. On Norbyte's Windows extender, a UI command outside `Ext.UI.Defer` returns OK and does nothing, and only one debugger client can connect. Everywhere, a listener with the wrong argument count registers and never fires.
+- Polling undercounts: a 15 s poll recorded 21 of 35 downs.
+- Norbyte's Script Extender 33.0.0.0 loads on Patch 8 Hotfix 11. Extender builds fail differently and silently. On a Linux port, creation events arrived a tick late and the roll-finished and DealDamage events never fired. On Norbyte's Windows extender, a UI command outside `Ext.UI.Defer` returns OK and does nothing, and only one debugger client can connect. Everywhere, a listener with the wrong argument count registers and never fires.
 
 ### Turns, reach and reactions
 

@@ -209,7 +209,8 @@ the owner hands a task the history entry it rests on.
   goes in its home under *Where things live*.
 - Update documents in the same PR as the code.
 - State each fact and caveat once, in its home, and link to it elsewhere.
-- Describe only the current system.
+- Describe only the current system; `docs/SMALL_MODEL_PLAN.md` alone describes
+  intended behavior.
 
 ## Review, then PR
 
