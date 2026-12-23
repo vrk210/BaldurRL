@@ -50,6 +50,59 @@ Exact Action and Bonus Action resource IDs; Second Wind and Action Surge ability
 3. Never silently promote `TODO_VERIFY` material into implementation behavior.
 4. If a simulator rule change is explicitly authorized, update its owning module contract and behavior tests.
 
+## Unverified reports: TODO_VERIFY
+
+Reported from play outside BaldurRL on Patch 8 Hotfix 11 (Steam build 27290467); Script Extender builds differ (below). None has been checked in a BaldurRL live session: every item is `TODO_VERIFY`, and none overrides a `VERIFIED_API` fact above or the simulator evidence below. How the harness would use them is in the [small-model plan](SMALL_MODEL_PLAN.md).
+
+### Script casts and legality
+
+- `Osi.UseSpell` casts carry `IgnoreSpellRolls`, `IgnoreCastChecks` and `IgnoreTargetChecks`; a `SpellCastState` creation hook can remove them before the roll. With them on, 8 of 8 hits landed at AC 35, 368 of 368 weapon attacks dealt damage, and Rage went off out of combat. `IgnoreHasSpell` must stay: removing it refused every cast.
+- With the three flags removed, the game refused all 4 illegal targets tried (Sleep on a 48 HP target, Healing Word on an undead, a swing at a corpse, Help on a healthy ally) with nothing spent. The reason is in `SpellCastOutcome.Result` (`InvalidTarget`, `CantSpendUseCosts`, `Countered`). The engine skips some checks, such as Hide while Flanked; a hand-written pre-check refused a level-12 Fighter's extra attacks.
+- Script casts don't always pay their full cost: an item spell recorded no cooldown, spell slots came back free 3 times, and a countered cast paid only its action.
+- `Osi.UseSpell` takes at most 2 targets: Bless on 3 was refused and lost the whole action. Two-step spells (Revivify, Dimension Door) don't fit it.
+
+### Orders and events
+
+- In combat, a cast not started after 3 s (8 s for jumps) is lost. Orders drop right after the caster is hit or while an enemy reaction plays. An automatic re-send 1 s after a Counterspell bought two casts for one action.
+- Success and failure events mislead: `CastSpellFailed` (Canceled) can follow a hit that landed, hovering a spell emits `CastSpellFailed`, and a late hit can be credited to the next order. StoryActionID is optional and is 0 for bombs, and hits land up to 1.5 s after the cast. A Throw's hits arrived 10 ms before its `CastedSpell` on one load and 224 ms after it on the next.
+- The report says miss and critical-hit events may not fire in practice (a miss showed as a 0-damage row, or as nothing). `MissedBy` and `CriticalHitBy` exist (`VERIFIED_API` above); the [H0 live checklist](../bg3/h0/README.md#live-verification-acceptance-checks-all-pending) checks that they fire.
+- Polling undercounts: a 15 s poll recorded 21 of 35 downs.
+- Norbyte's Script Extender 33.0.0.0 loads on Patch 8 Hotfix 11. Extender builds fail differently and silently. On a Linux port, creation events arrived a tick late and the roll-finished and DealDamage events never fired. On Norbyte's Windows extender, a UI command outside `Ext.UI.Defer` returns OK and does nothing, and only one debugger client can connect. Everywhere, a listener with the wrong argument count registers and never fires.
+
+### Turns, reach and reactions
+
+- Goaded, Commanded and Confused characters are played by the game's AI; Surprised turns pass by themselves; a Fear walk drops orders; a character at 0 HP without Downed keeps the turn open.
+- Party members can share one turn group, so the active turn is a set of entities; the new round's TurnStarted arrives before the old round's TurnEnded.
+- Melee reach is the weapon's range plus both creatures' movement radii: the engine cast from 2.0 m and refused at 2.05 m (1.5 + 0.249 + 0.249 m).
+- Reactions work only through the UI. Prompt layouts vary, back-to-back prompts arrive 30–82 ms apart, and orders paused by a prompt didn't resume.
+
+### Readable state
+
+- Resources are `{name, level, amount, max}` in `ActionResources`, named through `Ext.StaticData`; movement is in metres, as a float.
+- Armor class is `Resistances.AC`: always readable for the party, for enemies only through Examine when visible, and sometimes missing.
+- HP rounded to a percentage misleads: a character at 1/218 HP read as 0% was treated as downed. Temporary HP is separate.
+- An ability's cost comes from the stats `UseCosts`. A prepared caster's spellbook lists the whole class.
+- Hit chance isn't available server-side; only the targeting UI computes it. `SpellCastRolls` holds the real d20, the total and the target's AC.
+
+### Dice, pause and resets
+
+- Every load reseeds the dice from the wall clock. Writing `ServerRollStreams` (`BaseSeed`, `Streams[i].Seed`, `NumRolls=0`) right after the load repeats the roll sequence while rolls happen in the same order, with Karmic Dice off. Whether enemy AI is deterministic under a seed is untested.
+- The Esc menu doesn't pause BG3: NPCs walk and game time runs 1:1.
+- A load is finished when a new server Lua state exists; the UI lags, and pressing again loads the save twice. Osiris task queues are saved with the game and replay after a reload. Steam Cloud restores old saves with new file dates. A revived character stuck in an unfinished action is cleared only by a reload. 14 of 685 launches started broken without any error.
+- Scripted fight setups: `SetRelation` alone didn't make two teams enemies; `SetHostileAndEnterCombat` did. Joining the party cut one character from 52 to 11 max HP, saves dropped stat grants, and teleports landed 0.4–2.6 m off target.
+
+### Tactics
+
+Mostly from before script casts rolled dice. They are hypotheses for the model to test, never harness rules.
+
+- Focus fire weighted by threat: kill casters, revivers, bombers and spawners first (repeated in about 18 of 67 recorded lessons). This concerns BG3 revival, not the simulator Healer, and doesn't override [tactical hypothesis 1](#simulator-tactical-evidence-hypotheses-for-bg3).
+- Get the downed up at once (9 of the 67). Nothing measured supports a healing HP threshold in the real game.
+- Hold chokepoints with casters behind; spread more than 4.5 m apart against area damage (repeated observation).
+- Take high ground or break line of sight: one fight took three reloads against enemies on high ground, then a clean win once the party took it.
+- Use multi-hit attacks against per-hit damage caps: 11 of 14 hits on one boss did 1 damage each (measured once).
+- Open with control, area spells or summons (repeated observation, overstated because saves always failed without dice). Prepare before boss fights: rest, Aid, a save. Spend consumables during the fight.
+- No first-mover edge was detected with dice working: the side acting first won 8 of 20 matches (95% interval 22–61%), too few to rule out a moderate edge. Early Action Surge has no evidence either way.
+
 ## Simulator tactical evidence (hypotheses for BG3)
 
 Use these as simulator-backed starting rules, then verify the named mechanics

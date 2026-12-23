@@ -62,6 +62,9 @@ Each fact has one home. Read it before changing what it covers.
   (records, commands, transport, recovery) and the decisions about them.
 - `docs/GAME_KNOWLEDGE.md`: facts and hypotheses about the game, each with its
   evidence label.
+- `docs/SMALL_MODEL_PLAN.md`: the plan for the small-model agent: decisions
+  with their status, open questions and gates. The one document that describes
+  intended rather than current behavior; update it when a decision changes.
 - `docs/RESULTS.md`: the cache. It holds the numbers that current decisions
   rest on, each citing its history entry.
 - `HISTORY.md` on the orphan `history` branch: the experiment history, one entry
@@ -201,7 +204,8 @@ the owner hands a task the history entry it rests on.
   goes in its home under *Where things live*.
 - Update documents in the same PR as the code.
 - State each fact and caveat once, in its home, and link to it elsewhere.
-- Describe only the current system.
+- Describe only the current system; `docs/SMALL_MODEL_PLAN.md` alone describes
+  intended behavior.
 
 ## Review, then PR
 
