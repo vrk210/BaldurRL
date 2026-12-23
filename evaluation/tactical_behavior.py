@@ -67,7 +67,14 @@ def summarize_episode(stage: str, episode: dict[str, Any]) -> dict[str, Any]:
 
 
 def summarize_run(stage: str, trace_path: Path) -> dict[str, Any]:
-    episodes = [summarize_episode(stage, episode) for episode in json_io.load_lines(trace_path)]
+    traces = json_io.load_lines(trace_path)
+    expected = len(tactical_observation_fields(stage))
+    for number, trace in enumerate(traces, 1):
+        found = len(trace["steps"][0]["observation"])
+        if found != expected:
+            raise ValueError(f"{trace_path}: episode {number} has {found}-value observations, but stage {stage} "
+                             f"observations have {expected}; pass the stage the traces were recorded at")
+    episodes = [summarize_episode(stage, trace) for trace in traces]
     n = len(episodes)
     total: Counter[str] = Counter()
     for episode in episodes:

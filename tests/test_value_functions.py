@@ -42,14 +42,16 @@ def test_mlp_value_round_trip_and_canonical_inputs(tmp_path):
     weights = [(rng.normal(size=(32, 8)), rng.normal(size=8)), (rng.normal(size=(8, 1)), rng.normal(size=1))]
     path = tmp_path / "v.npz"
     save_value(str(path), weights, dict(stage="m4", layers=2))
-    value = MLPValue.load(path)
+    value = MLPValue.load(path, "m4")
+    with pytest.raises(ValueError, match="v.npz: the network was trained for stage m4, but is used at stage m2"):
+        MLPValue.load(path, "m2")
     save_value(str(tmp_path / "after.npz"), weights, dict(stage="m4", layers=2, afterstate=True))
     with pytest.raises(ValueError, match="after.npz: afterstate"):
-        MLPValue.load(tmp_path / "after.npz")
+        MLPValue.load(tmp_path / "after.npz", "m4")
     arrays = {f"{kind}{i}": array for i, layer in enumerate(weights) for kind, array in zip("wb", layer)}
     np.savez(tmp_path / "dup.npz", meta='{"stage": "m4", "layers": 2, "layers": 1}', **arrays)
     with pytest.raises(ValueError, match="dup.npz: invalid metadata: Duplicate JSON field 'layers'"):
-        MLPValue.load(tmp_path / "dup.npz")
+        MLPValue.load(tmp_path / "dup.npz", "m4")
     _, obs = m4_obs(3)
     expected_hidden = np.maximum(value_features(layout, obs[None]) @ weights[0][0] + weights[0][1], 0)
     expected = 1 / (1 + np.exp(-(expected_hidden @ weights[1][0] + weights[1][1])[:, 0]))

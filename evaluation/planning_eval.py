@@ -31,7 +31,7 @@ def make_leaf(stage: str, spec: str):
         scale, bias = (float(x) for x in spec.split(":")[1:3])
         return RaceValue(stage, scale=scale, bias=bias)
     if spec.startswith("mlp:"):
-        return MLPValue.load(spec[4:])
+        return MLPValue.load(spec[4:], stage)
     raise ValueError(f"Unknown leaf specification {spec!r}")
 
 

@@ -187,7 +187,8 @@ class MLPValue:
         self.weights = [(np.asarray(w, dtype=np.float64), np.asarray(b, dtype=np.float64)) for w, b in weights]
 
     @classmethod
-    def load(cls, path: str | Path) -> "MLPValue":
+    def load(cls, path: str | Path, stage: str) -> "MLPValue":
+        """Load a saved network, refusing one trained for a stage other than ``stage``."""
         path = Path(path)
         data = np.load(path)
         try:
@@ -197,7 +198,9 @@ class MLPValue:
         layers = [(data[f"w{i}"], data[f"b{i}"]) for i in range(meta["layers"])]
         if meta.get("afterstate", False):
             raise ValueError(f"{path}: afterstate value networks are no longer supported")
-        return cls(layers, meta["stage"])
+        if meta["stage"] != stage:
+            raise ValueError(f"{path}: the network was trained for stage {meta['stage']}, but is used at stage {stage}")
+        return cls(layers, stage)
 
     def features(self, observations: np.ndarray) -> np.ndarray:
         return value_features(self.layout, observations)

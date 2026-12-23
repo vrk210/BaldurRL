@@ -48,3 +48,7 @@ def test_tactical_behavior_summary_reads_traces(tmp_path) -> None:
         assert sum(report["first_kill_role"].values()) <= 1
         if stage == "m6":
             assert report["m6"]["episodes_with_advance"] == 1.0
+    with pytest.raises(ValueError, match=r"m6\.jsonl: episode 1 has 75-value observations, but stage m5 observations have 63"):
+        summarize_run("m5", tmp_path / "m6.jsonl")
+    with pytest.raises(ValueError, match=r"m5\.jsonl: episode 1 has 63-value observations, but stage m6 observations have 75"):
+        summarize_run("m6", tmp_path / "m5.jsonl")
