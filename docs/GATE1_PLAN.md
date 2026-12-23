@@ -4,8 +4,9 @@
 file (and its branch) once both parts below have landed or been archived.** It
 expands Gate 1 items 1–2 of the
 [small-model plan](https://github.com/vrk210/BaldurRL/blob/docs/small-model-plan/docs/SMALL_MODEL_PLAN.md#gate-1-the-simulator-ml-loop-on-the-mac)
-(PR #19). Labels as there: **Proposed** needs the owner's confirmation;
-**Estimate** is arithmetic or judgment, not a measurement.
+(PR #19). Labels as there: **Decided** was confirmed by the owner (all four owner
+decisions, 2026-12-23); **Estimate** is arithmetic or judgment, not a
+measurement.
 
 ## For the implementing agent
 
@@ -24,9 +25,10 @@ Order of work:
 
 Ground rules that apply here:
 
-- Don't write outcome code until the owner has confirmed the outcome, and don't
-  touch an encounter seed until its range is reserved
-  ([Owner decisions](#owner-decisions-needed)).
+- The outcome, seeds, V1's home and the pretraining rule are decided
+  ([Owner decisions](#owner-decisions)). Still, don't touch an encounter seed
+  until the seeds PR has merged, and don't change a decided item without asking
+  the owner.
 - New files need an inventory row in ARCHITECTURE.md; the owner approves its
   status.
 - Run `python scripts/check_repository.py` before every push. Never force-push;
@@ -38,7 +40,7 @@ hash before use:
 
 | Artifact | Path on the owner's Mac | sha256 | Used by |
 |---|---|---|---|
-| V1 leaf (H10's final M4 leaf) | `~/BaldurRL-archive/planning-scale/runs/value/v1_outcome.npz`; an identical copy is in `planning-search/` | `822bdf0171c5cc2b86d1f41195fdf50b85518e30bc9aa385e041360198c51f2a` | M4 reference planner, M4 labels |
+| V1 leaf (H10's final M4 leaf); the grader PR commits it as `evaluation/leaves/v1_outcome.npz` | `~/BaldurRL-archive/planning-scale/runs/value/v1_outcome.npz`; an identical copy is in `planning-search/` | `822bdf0171c5cc2b86d1f41195fdf50b85518e30bc9aa385e041360198c51f2a` | M4 reference planner, M4 labels |
 | PPO 1M seed 2 (M2) | `~/PycharmProjects/BaldurRL/runs/m2_ppo_1m_s2/final_model.zip` | `5f6904839fef3f689bbdc1964dd052813b255080e3140ce32fa0c7ac7ecce09a` | Grader check 1 |
 | PPO 1M seed 0 (M2) | `~/PycharmProjects/BaldurRL/runs/m2_ppo_1m_s0/final_model.zip` | `eaf2acfeb65ce5f08dd5b49649df65ba05cb819ff50d7171773ba54ea6ec6f9b` | Grader check 1 |
 | M2 V0 leaf | `~/BaldurRL-archive/planning-search/runs/value_m2/v0.npz` | `a792c38734a455349f5794cd0cf596fb4e3f0189b99d7861b4d2f95531c043d9` | Grader check 1 |
@@ -46,24 +48,24 @@ hash before use:
 | H6 regret script and results | `~/PycharmProjects/BaldurRL/runs/m2_exact_optimum_9000_13999/` (`m2_regret.py`, `m2_dp.py`, `regret.json`) | — | Definition and reference numbers for check 1 |
 | H10 M2 planner-regret script and results | `~/BaldurRL-archive/planning-search/runs/m2_validation/` (`m2_planner_regret.py`, `run_regret*.sh`, `regret_*_summary.json`) | — | Reference numbers for check 1 |
 
-## Owner decisions needed
+## Owner decisions
 
-1. Confirm the grader's outcome ([part 1](#outcome)).
-2. Confirm the seed reservations (below).
-3. Where V1 lives. *Proposed:* commit the 88 KB file as
+All **decided by the owner on 2026-12-23**:
+
+1. The grader's outcome, as written in [part 1](#outcome).
+2. The seed reservations below.
+3. Where V1 lives: the grader PR commits the 88 KB file as
    `evaluation/leaves/v1_outcome.npz`, with its sha256 checked by a test, so any
-   checkout can run the M4 grader. It would be the first binary in the
-   repository; the alternative is a GitHub release asset plus the hash.
-4. Confirm the pretraining hypothesis, primary outcome and decision rule
-   ([part 2](#decision-rule-written-before-running)) before anything in part 2
-   runs.
+   checkout can run the M4 grader. It is the repository's first binary file.
+4. The pretraining hypothesis, primary outcome and decision rule, as written in
+   [part 2](#decision-rule-written-before-running).
 
-Settled in review: fixed-state grading is a second PR; Qwen base versus LoRA SFT
-follows the tiny pilot rather than a full tiny sweep.
+Also settled in review: fixed-state grading is a second PR; Qwen base versus
+LoRA SFT follows the tiny pilot rather than a full tiny sweep.
 
 ## Seed reservations
 
-*Proposed*, all in the free gap 240000–299999 (`python -m evaluation.seeds`).
+*Decided*, all in the free gap 240000–299999 (`python -m evaluation.seeds`).
 Ranges are inclusive here; `SeedRange` takes half-open `[start, end)`.
 
 | Range | Status | Use |
@@ -136,7 +138,7 @@ exact M3 search is unpiloted), so M3 appears only in the corpus. 246000–249999
 
 ### Outcome
 
-*Proposed:*
+*Decided:*
 
 - **What is true afterwards:** `python -m evaluation.decision_regret` grades a
   policy decision by decision on its own trajectories.
@@ -190,15 +192,18 @@ exact M3 search is unpiloted), so M3 appears only in the corpus. 246000–249999
       summed gap);
     - forced and multi-choice decisions reported separately (a forced gap is zero
       by construction).
-  - One test file, `tests/test_decision_regret.py`, for check 2, plus the V1 hash
-    test if decision 3 commits the file.
-  - Inventory rows in ARCHITECTURE.md for the new module and test; no RESULTS.md
-    entry until a decision rests on it.
+  - V1 committed as `evaluation/leaves/v1_outcome.npz`; the M4 reference loads
+    it as `mlp:evaluation/leaves/v1_outcome.npz`.
+  - One test file, `tests/test_decision_regret.py`: check 2, and V1's sha256
+    against the value in the artifact table.
+  - Inventory rows in ARCHITECTURE.md for the module, the test and the V1 file; no
+    RESULTS.md entry until a decision rests on it.
 
 ### Steps
 
 1. Reserve the seeds (separate PR).
-2. Write the grader and its test.
+2. Write the grader and its test; commit V1 (copy it from the archive path in the
+   artifact table and check the hash).
 3. Run checks 1–5. Pilot timing on 240000–240009 per stage, cold-cache, recording
    seconds per decision and depth used; put the measurements in the PR body.
 4. Open the PR; the owner merges.
@@ -244,7 +249,7 @@ to M4 without M4 labels.
 
 ### Design
 
-*Proposed.*
+*Decided.*
 
 - **Renderer:** deterministic text per decision.
   - A state block: stage, round, active ally; each ally's HP and remaining
