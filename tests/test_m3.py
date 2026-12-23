@@ -3,7 +3,6 @@
 from unittest.mock import Mock
 
 import numpy as np
-import pytest
 from numpy.random import Generator
 
 from agents.heuristic_agent import M3HeuristicAgent, make_heuristic_agent
@@ -147,11 +146,6 @@ def test_m3_victory_with_dead_ally_and_defeat_needs_both() -> None:
     _, reward, terminated, _, info = env.step(5)
     assert terminated and reward == -1.0
     assert info["ally_hps"] == [0, 0]
-
-
-def test_m3_damage_reward_rejected() -> None:
-    with pytest.raises(ValueError, match="unavailable for m3"):
-        StagedCombatEnv("m3", reward_mode="damage")
 
 
 def test_m3_heuristic_acts_for_the_active_ally() -> None:

@@ -96,8 +96,6 @@ def simulation_from_observation(
         raise ValueError("Simulation requires an ongoing living ally decision")
     env.round_number = fields["round_number"]
     env.turns = TurnManager(env._turns().order, env.round_number, current=active)
-    if isinstance(env, StagedCombatEnv):
-        env._initial_enemy_hp = sum(enemy.max_hp for enemy in roster.enemies)
     return env
 
 

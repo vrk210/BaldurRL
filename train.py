@@ -26,26 +26,22 @@ from evaluation.evaluate import SB3Policy, evaluate, write_run_card
 from evaluation.seeds import require_not_frozen
 
 
-def make_masked_env(
-    seed: int, stage: str = "m0", reward_mode: str = "terminal"
-) -> gym.Env:
+def make_masked_env(seed: int, stage: str = "m0") -> gym.Env:
     """Build one monitored env with native masks (top-level: Subproc-safe).
 
     ``MaskablePPO`` queries ``action_masks()`` on each sub-env every rollout
     step via the VecEnv mask path (no ``info`` key in this sb3-contrib).
     """
-    env = make_env(stage, reward_mode=reward_mode)
+    env = make_env(stage)
     env = Monitor(env)
     env.reset(seed=seed)
     return env
 
 
-def make_vec_env(
-    n_envs: int, seed: int, vec: str, stage: str = "m0", reward_mode: str = "terminal"
-) -> VecEnv:
+def make_vec_env(n_envs: int, seed: int, vec: str, stage: str = "m0") -> VecEnv:
     """Build vectorized environments with per-worker seeds and native masks."""
     thunks: list[Callable[[], gym.Env]] = [
-        partial(make_masked_env, seed + rank, stage, reward_mode) for rank in range(n_envs)
+        partial(make_masked_env, seed + rank, stage) for rank in range(n_envs)
     ]
     if vec == "subproc":
         return SubprocVecEnv(thunks)
@@ -104,7 +100,6 @@ class M0EvalCallback(BaseCallback):
 def parse_args(argv: list[str] | None = None) -> Namespace:
     parser = ArgumentParser(description="Train MaskablePPO on a combat stage")
     parser.add_argument("--stage", choices=["m0", "m1a", "m1b", "m2", "m3", "m4", "m5", "m6"], default="m0")
-    parser.add_argument("--reward", choices=["terminal", "damage"], default="terminal")
     parser.add_argument("--timesteps", type=int, default=200_000)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--n-envs", type=int, default=4)
@@ -128,14 +123,8 @@ def parse_args(argv: list[str] | None = None) -> Namespace:
         require_not_frozen(range(args.eval_seed_start, args.eval_seed_start + args.eval_episodes))
     except ValueError as exc:
         parser.error(str(exc))
-    if args.reward == "damage" and args.stage != "m2":
-        parser.error("--reward damage is available only for --stage m2")
     if args.save_dir is None:
-        suffix = "_damage" if args.reward == "damage" else ""
-        args.save_dir = (
-            "runs/m0_ppo" if args.stage == "m0"
-            else f"runs/{args.stage}_ppo{suffix}_s{args.seed}"
-        )
+        args.save_dir = "runs/m0_ppo" if args.stage == "m0" else f"runs/{args.stage}_ppo_s{args.seed}"
     return args
 
 
@@ -160,7 +149,7 @@ def train(args: Namespace) -> dict[str, Any]:
             )
             tensorboard_log = None
 
-    vec_env = make_vec_env(args.n_envs, args.seed, args.vec, args.stage, args.reward)
+    vec_env = make_vec_env(args.n_envs, args.seed, args.vec, args.stage)
     model = MaskablePPO(
         "MlpPolicy",
         vec_env,
@@ -195,7 +184,6 @@ def train(args: Namespace) -> dict[str, Any]:
     elapsed_seconds = perf_counter() - started_at
     (save_dir / "training_metadata.json").write_text(json.dumps({
         "stage": args.stage,
-        "reward_mode": args.reward,
         "seed": args.seed,
         "requested_timesteps": args.timesteps,
         "actual_timesteps": model.num_timesteps,

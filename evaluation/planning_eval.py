@@ -23,7 +23,7 @@ from evaluation.seeds import require_not_frozen
 
 
 def make_leaf(stage: str, spec: str):
-    from agents.value_functions import EnsembleValue, MLPValue, RaceValue
+    from agents.value_functions import MLPValue, RaceValue
 
     if spec == "race":
         return RaceValue(stage)
@@ -32,8 +32,6 @@ def make_leaf(stage: str, spec: str):
         return RaceValue(stage, scale=scale, bias=bias)
     if spec.startswith("mlp:"):
         return MLPValue.load(spec[4:])
-    if spec.startswith("ens:"):
-        return EnsembleValue([MLPValue.load(path) for path in spec[4:].split(",")])
     raise ValueError(f"Unknown leaf specification {spec!r}")
 
 

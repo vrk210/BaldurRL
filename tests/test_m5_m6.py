@@ -81,8 +81,6 @@ def test_contracts(stage, actions, ally_extra, enemy_extra) -> None:
     for key in ("enemy_roles", "enemy_targeting", "enemy_prone", "ally_dodging", "enemy_hps"):
         assert len(info[key]) in (2, 3)
     assert ("ally_deep" in info) == (stage == "m6")
-    with pytest.raises(ValueError, match="unavailable"):
-        TacticalCombatEnv(stage, reward_mode="damage")
 
 
 @pytest.mark.parametrize("stage", ["m5", "m6"])
