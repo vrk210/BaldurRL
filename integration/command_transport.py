@@ -14,31 +14,17 @@ from .commands import (
     parse_acknowledgement, parse_command, validate_command,
 )
 from .reader import RecordDirectoryReader, validate_sequence
-from .serialization import Record
+from .serialization import Record, strict_json_loads
 from .schema import GameSnapshot
 
 
 T = TypeVar("T")
 
 
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"Duplicate JSON field {key!r}")
-        result[key] = value
-    return result
-
-
-def _invalid_constant(value: str) -> None:
-    raise ValueError(f"Nonstandard JSON constant {value}")
-
-
 def read_protocol_record(path: Path, parser: Callable[[Any], T]) -> T:
     """Read strict JSON and retain the source path in validation errors."""
     try:
-        return parser(json.loads(path.read_text(encoding="utf-8"),
-                                 object_pairs_hook=_unique_object, parse_constant=_invalid_constant))
+        return parser(strict_json_loads(path.read_text(encoding="utf-8")))
     except (OSError, UnicodeError, ValueError, TypeError) as exc:
         raise ValueError(f"Invalid protocol record in {path}: {exc}") from exc
 

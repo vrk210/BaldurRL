@@ -36,7 +36,7 @@ from .commands import (
 )
 from .reader import RecordDirectoryReader, validate_sequence
 from .schema import EntitySnapshot, EventKind, GameEvent, GameSnapshot, ResourceValue, TargetKind
-from .serialization import Record
+from .serialization import Record, strict_json_loads
 
 
 TRIAL_SCHEMA_VERSION = 1
@@ -119,23 +119,9 @@ class Check:
         }
 
 
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"Duplicate JSON field {key!r}")
-        result[key] = value
-    return result
-
-
-def _invalid_constant(value: str) -> None:
-    raise ValueError(f"Nonstandard JSON constant {value}")
-
-
 def _load_json(path: Path) -> Any:
     try:
-        return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object,
-                          parse_constant=_invalid_constant)
+        return strict_json_loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         raise ValueError(f"Invalid JSON in {path}: {exc}") from exc
 

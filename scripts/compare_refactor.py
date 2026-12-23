@@ -22,8 +22,8 @@ they observe:
 - evaluation run cards and traces, trace and paired comparisons, behavior
   summaries, planning rows, value-training data, training arguments and the
   seed registry;
-- the passive record path, the session runner, the mock command handshake and
-  static preflight.
+- the passive record path, the session runner, the mock command handshake,
+  strict JSON loading of trial files and protocol records, and static preflight.
 
 Timings, temporary paths and generated UUIDs are normalized away. Scenarios use
 smoke seeds 0..99, never research or final-test encounters, and run no trained
@@ -270,6 +270,8 @@ def file_tree(directory: Path) -> list[tuple[str, Any]]:
 
 
 def integration(*, scratch: Path, root: Path) -> dict[str, Any]:
+    from integration.command_transport import read_protocol_record
+    from integration.encounter_trial import analyze_file
     from integration.inspect_records import inspect_directory
     from integration.intervals import reconstruct_intervals
     from integration.mock_executor import run_demo
@@ -301,6 +303,17 @@ def integration(*, scratch: Path, root: Path) -> dict[str, Any]:
         sessions = runner.poll()
     with contextlib.redirect_stdout(io.StringIO()) as demo_output:
         command, acknowledgements = run_demo(scratch / "commands")
+    strict_json = {}
+    for name, text in (("duplicate_field", '{"a": 1, "a": 2}'), ("nan", '{"a": NaN}'), ("not_a_trial", '{"a": 1}')):
+        path = scratch / f"strict-{name}.json"
+        path.write_text(text, encoding="utf-8")
+        outcomes = []
+        for read in (lambda: analyze_file(path, scratch / "records"), lambda: read_protocol_record(path, dict)):
+            try:
+                outcomes.append(read())
+            except ValueError as exc:
+                outcomes.append(str(exc))
+        strict_json[name] = outcomes
     return {
         "published": [path.name for path in published],
         "records": [record_to_dict(record) for record in records],
@@ -314,6 +327,7 @@ def integration(*, scratch: Path, root: Path) -> dict[str, Any]:
         "command": command.to_dict(),
         "acknowledgements": [acknowledgement.to_dict() for acknowledgement in acknowledgements],
         "command_tree": file_tree(scratch / "commands"),
+        "strict_json": strict_json,
         "preflight": run_preflight(scratch / "game", script_extender_root=scratch / "se",
                                    modsettings=scratch / "modsettings.lsx", repo_root=root,
                                    system="Windows"),
