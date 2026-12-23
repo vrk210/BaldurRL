@@ -74,7 +74,7 @@ evidence of live BG3 behavior. The checker reads three purpose prefixes:
 | `integration/publish.py` | supported | CLI: python -m integration.publish; ready-marker record publication. |
 | `integration/reader.py` | supported | Ordered passive-record reader; preserve compatibility. |
 | `integration/schema.py` | supported | Versioned passive GameSnapshot/GameEvent records; preserve compatibility. |
-| `integration/serialization.py` | supported | Strict passive-record JSON decoding/encoding. |
+| `integration/serialization.py` | supported | Strict passive-record JSON decoding/encoding; strict JSON parser for protocol and trial files. |
 | `integration/session_runner.py` | supported | CLI: python -m integration.session_runner; isolated capture archival and health. |
 | `integration/windows_preflight.py` | supported | CLI: python -m integration.windows_preflight; read-only installation checks. |
 | `pyproject.toml` | supported | Pinned-tool lint configuration; no packaging framework. |
