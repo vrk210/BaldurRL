@@ -220,7 +220,7 @@ UsingSpellAtPosition is outside this minimal H0 subscription set.
 - [ ] For future command trials, establish capture-after-terminal-result timing,
   excluding queued old snapshots. Acceptance and callback start are insufficient.
 
-Keep unique live captures under one ignored/external session archive; record its
+Keep unique live captures under one session archive outside the repo; record its
 location, game/SE/code versions and retention condition in its experiment-history
 entry.
 Inspect anomalies before summarizing or retiring evidence; preserve unresolved

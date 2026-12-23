@@ -10,18 +10,28 @@ This is an implementation reference, not a general BG3 wiki. Labels mean:
 
 ## Simulator rules: SIMULATOR_SIMPLIFICATION
 
-Every M0–M6 rule, stat block and sampling range is a simulator choice, not a BG3
-rule; the owner authorized the M5/M6 mechanics for decision headroom. Their
-contracts are the docstrings of `combat/env.py` (M0), `combat/mechanics.py`
-(attack and critical rules), `combat/stages.py` (M1A–M4), `combat/tactical_env.py`
-and `combat/tactics.py` (M5/M6). Never cite them as BG3 behavior.
+Every M0–M6 rule, stat block and sampling range is a simulator choice, not a
+verified BG3 rule; the owner authorized the M5/M6 mechanics for decision
+headroom. Their contracts are the docstrings of `combat/env.py` (M0),
+`combat/mechanics.py` and `combat/rolls.py` (attack, critical and advantage
+rules), `combat/stages.py` (M1A–M4), `combat/tactical_env.py` and
+`combat/tactics.py` (M5/M6), plus the cost tables in `combat/abilities.py`.
+Never cite them as BG3 behavior. Cleave's once-per-encounter charge stands in
+for a short-rest recharge; no encounter models rests.
+
+The simulator leaves out: initiative; movement and distance (M6 has only two
+ranks); jumping; range; line of sight; terrain; elevation; actual BG3
+advantage/disadvantage sources; saving throws; status effects beyond the M5/M6
+conditions; spell slots; concentration; items; potions; death saving throws;
+short and long rests; other class-specific resources; and actual BG3 enemy AI.
+Listing a topic here does **not** authorize its implementation.
 
 ## BG3 observation APIs: VERIFIED_API
 
 The [BG3 Osiris API reference](https://docs.baldursgate3.game) and [Script Extender API documentation](https://github.com/Norbyte/bg3se/blob/main/Docs/API.md) support these API facts. Live encounter behavior and exact identifiers remain separate verification tasks in the [H0 live checklist](../bg3/h0/README.md#live-verification-acceptance-checks-all-pending).
 
 - [GetHitpoints](https://docs.baldursgate3.game/index.php?title=GetHitpoints) and [GetMaxHitpoints](https://docs.baldursgate3.game/index.php?title=GetMaxHitpoints) query current and maximum HP.
-- [CombatStarted](https://docs.baldursgate3.game/index.php?title=CombatStarted), [CombatEnded](https://docs.baldursgate3.game/index.php?title=CombatEnded), [EnteredCombat](https://docs.baldursgate3.game/index.php?title=EnteredCombat), [CombatRoundStarted](https://docs.baldursgate3.game/index.php?title=CombatRoundStarted), [TurnStarted](https://docs.baldursgate3.game/index.php?title=TurnStarted), and [TurnEnded](https://docs.baldursgate3.game/index.php?title=TurnEnded) provide combat and turn lifecycle events. [CombatGetActiveEntity](https://docs.baldursgate3.game/index.php?title=CombatGetActiveEntity) returns the first active, non-dead entity, not the turn owner, so H0 takes the turn owner from TurnStarted/TurnEnded.
+- [CombatStarted](https://docs.baldursgate3.game/index.php?title=CombatStarted), [CombatEnded](https://docs.baldursgate3.game/index.php?title=CombatEnded), [EnteredCombat](https://docs.baldursgate3.game/index.php?title=EnteredCombat), [CombatRoundStarted](https://docs.baldursgate3.game/index.php?title=CombatRoundStarted), [TurnStarted](https://docs.baldursgate3.game/index.php?title=TurnStarted), and [TurnEnded](https://docs.baldursgate3.game/index.php?title=TurnEnded) provide combat and turn lifecycle events. [CombatGetActiveEntity](https://docs.baldursgate3.game/index.php?title=CombatGetActiveEntity) returns the first active, non-dead entity, not the turn owner.
 - [GetPosition](https://docs.baldursgate3.game/index.php?title=GetPosition) returns world coordinates, with Y vertical; [GetDistanceTo](https://docs.baldursgate3.game/index.php?title=GetDistanceTo) queries distance between objects.
 - [GetActionResourceValuePersonal](https://docs.baldursgate3.game/index.php?title=GetActionResourceValuePersonal) queries a named resource using a resource level and returns a numeric amount. Exact names for our abilities still need live verification.
 - [HasSpell](https://docs.baldursgate3.game/index.php?title=HasSpell) checks ownership; [CanShowSpellForCharacter](https://docs.baldursgate3.game/index.php?title=CanShowSpellForCharacter) checks visibility. Script Extender documents `SpellBook.Spells` entity access in its [API guide](https://github.com/Norbyte/bg3se/blob/main/Docs/API.md).
