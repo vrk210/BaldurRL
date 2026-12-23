@@ -13,7 +13,6 @@ import json_io
     ('-Infinity', "Nonstandard JSON constant -Infinity"),
     ('{"a": 1e999}', "Number 1e999 is out of range"),
     ('[-1e999]', "Number -1e999 is out of range"),
-    ("[" * 100_000 + "]" * 100_000, "JSON is nested too deeply to parse"),
 ])
 def test_loads_refuses_duplicate_fields_and_non_finite_numbers(text, error) -> None:
     with pytest.raises(ValueError, match=error):

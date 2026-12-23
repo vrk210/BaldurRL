@@ -38,11 +38,8 @@ def loads(text: str | bytes) -> Any:
     """Parse one JSON document. Bytes must be UTF-8; a leading byte-order mark is ignored."""
     if isinstance(text, bytes):
         text = text.decode("utf-8-sig")
-    try:
-        return json.loads(text, object_pairs_hook=_unique_object, parse_constant=_invalid_constant,
-                          parse_float=_finite_float)
-    except RecursionError:
-        raise ValueError("JSON is nested too deeply to parse") from None
+    return json.loads(text, object_pairs_hook=_unique_object, parse_constant=_invalid_constant,
+                      parse_float=_finite_float)
 
 
 def load(path: str | Path) -> Any:
