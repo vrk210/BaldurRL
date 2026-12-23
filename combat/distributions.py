@@ -56,6 +56,13 @@ def attack_damage_distribution(
 
 
 @lru_cache(maxsize=None)
+def mean_attack_damage(attack_bonus: int, armor_class: int, damage: DamageSpec, damage_divisor: int = 1) -> float:
+    """Expected resolved damage of one attack before the defender-HP cap."""
+    distribution = attack_damage_distribution(attack_bonus, armor_class, damage, damage_divisor)
+    return float(sum(amount * p for amount, p in distribution.items()))
+
+
+@lru_cache(maxsize=None)
 def second_wind_healing_distribution() -> Mapping[int, float]:
     """Exact distribution of rolled Second Wind healing before the max-HP cap."""
     dice = dice_sum_distribution(SECOND_WIND_HEALING.dice_count, SECOND_WIND_HEALING.die_size)
