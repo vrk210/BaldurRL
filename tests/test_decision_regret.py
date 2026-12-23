@@ -120,7 +120,7 @@ def test_paired_comparison_identity_and_forced_gap_zero():
 
 
 def test_rejects_illegal_action():
-    reference = ExpectimaxAgent("m2", depth=None, always_search=True)
+    reference = ExpectimaxAgent("m2", depth=None)
     env = make_env("m2")
     try:
         obs, _ = env.reset(seed=0)

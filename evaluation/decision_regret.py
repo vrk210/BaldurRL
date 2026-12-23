@@ -215,7 +215,6 @@ def make_reference(stage: str) -> M2ExactGrader | ExpectimaxAgent:
             depth=M4_REFERENCE_DEPTH,
             leaf_value=MLPValue.load(str(_M4_REFERENCE_LEAF_PATH)),
             node_budget=M4_REFERENCE_NODE_BUDGET,
-            always_search=True,
         )
     raise ValueError(f"Unsupported grading stage {stage!r}; expected 'm2' or 'm4'")
 
@@ -240,10 +239,8 @@ def grade_decision(
         depth_used: int | None = None
     else:
         reference.reset_cache()
-        reference.choose_action(observation, mask)
-        diagnostics = reference.last_diagnostics
-        q_values = diagnostics.q_values
-        depth_used = diagnostics.depth_used
+        q_values, stats = reference.action_values(reference.model_for(observation).state_from_observation(observation))
+        depth_used = stats.depth_used
     if len(q_values) != int(legal.size):
         raise ValueError(f"Reference returned {len(q_values)} values for {int(legal.size)} legal actions")
     q_map: dict[int, float] = {}
