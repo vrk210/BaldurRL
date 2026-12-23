@@ -99,6 +99,15 @@ REGISTRY: tuple[SeedRange, ...] = (
     SeedRange(230008, 232000, _R, "Unused simulator tactics exploration allocation"),
     SeedRange(232000, 236000, _U, "Simulator tactics: once-only paired confirmation, 13 fixed contrasts; archive/simulator-research-2026-10-15:evaluation/sim_mining.py"),
     SeedRange(236000, 240000, _R, "Unused tactics encounter spare; 236000–236127 used only as replay combat RNG seeds, not encounter resets"),
+    SeedRange(240000, 241000, _R, "Grader development, method checks and timing pilots, M2 and M4"),
+    SeedRange(241000, 242000, _R, "Fixed decision-state sets, M2 and M4 (second grader PR)"),
+    SeedRange(242000, 244000, _R, "Gate 1 selection, M4: label budget and checkpoint choices"),
+    SeedRange(244000, 246000, _F, "Gate 1 final test, M4; each Gate 1 comparison uses it once"),
+    SeedRange(250000, 260000, _R, "Pretraining corpus, M2"),
+    SeedRange(260000, 270000, _R, "Pretraining corpus, M3"),
+    SeedRange(270000, 280000, _R, "Pretraining corpus, M4"),
+    SeedRange(290000, 292000, _R, "Fine-tuning labels, M2 (exact planner)"),
+    SeedRange(292000, 296000, _R, "Fine-tuning labels, M4 (depth-2 planner with V1), before the AC filter"),
 )
 
 
