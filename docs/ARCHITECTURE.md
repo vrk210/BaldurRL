@@ -21,7 +21,7 @@ evidence of live BG3 behavior. The checker reads three purpose prefixes:
 | `.github/workflows/repository.yml` | supported | Inventory/lint checks and the full Windows test suite. |
 | `.github/workflows/windows-harness.yml` | supported | Offline Windows harness verification; no game execution. |
 | `agents/__init__.py` | supported | Package marker; no entry point. |
-| `agents/expectimax_agent.py` | supported | Exact chance search with bounded turn/decision horizons. |
+| `agents/expectimax_agent.py` | supported | Exact chance search over whole turns, to a fixed depth or to the end. |
 | `agents/heuristic_agent.py` | supported | Supported stage heuristics and threat-aware baseline. |
 | `agents/policy.py` | supported | Model-independent policy interface. |
 | `agents/random_agent.py` | supported | Seeded random legal-action baseline. |

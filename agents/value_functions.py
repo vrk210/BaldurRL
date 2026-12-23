@@ -7,9 +7,8 @@ published field names and never step the simulator. Expected damage per attack
 comes from the exact distribution helper in `combat.distributions`, so no dice
 formula is restated here.
 
-MLP inputs divide by observation-space highs and zero inactive allies' per-turn
-fields: those fields reset before the ally next acts. Afterstate values zero
-all allies' per-turn fields and train only on END_TURN rows. These are frontier
+MLP inputs divide by observation-space highs and zero inactive allies' Action
+and Bonus Action counts: both reset before the ally next acts. These are frontier
 estimates, not exact combat values; lower validation loss alone does not
 establish better play. Evaluation must use fresh paired encounters. Measured
 comparisons are cached in docs/RESULTS.md.
@@ -60,13 +59,6 @@ class _Layout:
         self.ally_cols = np.array([[column(ally_prefix(s) + f) for f in _ALLY_COUNTS] for s in range(self.n_allies)])
         self.enemy_cols = np.array([[column(enemy_prefix(s) + f) for f in _ENEMY_STATS] for s in range(self.n_enemies)])
         self.actor_col = column("active_actor_index")
-        # Per-turn fields that are reset before an ally can act again.
-        self.turn_reset_cols = np.array([
-            i for i, name in enumerate(fields)
-            if name.startswith(("ally_", "fighter_"))
-            and name.endswith(("action_count", "bonus_action_count", "movement_count", "disengaged"))
-            and not name.endswith("surge_count")
-        ], dtype=np.intp)
 
     def allies(self, obs: np.ndarray) -> np.ndarray:
         """(n, allies, 6) array; absent fields (e.g. Cleave before M2) read as 0."""
@@ -193,13 +185,11 @@ class MLPValue:
     """
 
     def __init__(
-        self, weights: list[tuple[np.ndarray, np.ndarray]], stage: str, *, canonicalize: bool = True,
-        afterstate: bool = False,
+        self, weights: list[tuple[np.ndarray, np.ndarray]], stage: str, *, canonicalize: bool = True
     ) -> None:
         self.layout = _Layout(stage)
         self.weights = [(np.asarray(w, dtype=np.float64), np.asarray(b, dtype=np.float64)) for w, b in weights]
         self.canonicalize = canonicalize
-        self.afterstate = afterstate
 
     @classmethod
     def load(cls, path: str | Path) -> "MLPValue":
@@ -209,11 +199,12 @@ class MLPValue:
         layers = [(data[f"w{i}"], data[f"b{i}"]) for i in range(meta["layers"])]
         if meta.get("feature_set", "obs") != "obs":
             raise ValueError("Only observation-feature value networks are supported")
-        return cls(layers, meta["stage"], canonicalize=meta.get("canonicalize", True),
-                   afterstate=meta.get("afterstate", False))
+        if meta.get("afterstate", False):
+            raise ValueError(f"{path}: afterstate value networks are no longer supported")
+        return cls(layers, meta["stage"], canonicalize=meta.get("canonicalize", True))
 
     def features(self, observations: np.ndarray) -> np.ndarray:
-        return value_features(self.layout, observations, self.canonicalize, afterstate=self.afterstate)
+        return value_features(self.layout, observations, self.canonicalize)
 
     def __call__(self, observations: np.ndarray) -> np.ndarray:
         x = self.features(observations)
@@ -224,19 +215,9 @@ class MLPValue:
         return 1.0 / (1.0 + np.exp(-x[:, 0]))
 
 
-def value_features(
-    layout: _Layout, observations: np.ndarray, canonicalize: bool = True, *, afterstate: bool = False
-) -> np.ndarray:
-    """Observations divided by the observation-space highs, optionally canonicalized.
-
-    Afterstate features describe the moment a controlled turn ends: every
-    ally's per-turn fields (Action, Bonus Action, Movement, Disengaged) are
-    zeroed because each is reset before that ally can act again.
-    """
+def value_features(layout: _Layout, observations: np.ndarray, canonicalize: bool = True) -> np.ndarray:
+    """Observations divided by the observation-space highs, optionally canonicalized."""
     obs = np.asarray(observations, dtype=np.float64).reshape(-1, len(layout.high)).copy()
-    if afterstate:
-        obs[:, layout.turn_reset_cols] = 0.0
-        return obs / layout.high
     if canonicalize and layout.actor_col >= 0:
         actor = layout.actor(obs)
         for slot in range(layout.n_allies):
