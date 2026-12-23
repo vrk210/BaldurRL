@@ -19,6 +19,11 @@ def test_loads_refuses_duplicate_fields_and_non_finite_numbers(text, error) -> N
         json_io.loads(text)
 
 
+def test_loads_refuses_json_nested_too_deeply() -> None:
+    with pytest.raises(ValueError, match="^JSON is nested too deeply to parse$"):
+        json_io.loads("[" * 1_000_000 + "]" * 1_000_000)
+
+
 def test_load_names_the_file(tmp_path) -> None:
     path = tmp_path / "card.json"
     path.write_text('{"seed": 1, "seed": 2}')
