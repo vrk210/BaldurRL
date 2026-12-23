@@ -422,8 +422,9 @@ in-game RL means hundreds of episodes, not millions.
   (about 1M–10M parameters), two arms with the same task fine-tuning: one starts
   from random weights; the other is first pretrained by us, with next-token
   prediction on simulator combat trajectories or synthetic combat descriptions.
-  Evaluated on held-out ability descriptions. It runs on the Mac and anchors the
-  bottom of the size ladder.
+  Evaluated on held-out encounters (enemy stats outside the fine-tuning range,
+  and cross-stage transfer); held-out abilities would need new abilities in the
+  frozen simulator. It runs on the Mac and anchors the bottom of the size ladder.
 - Training on game or wiki text is private until the questions in
   [Licensing and terms](#licensing-and-terms) are settled.
 
