@@ -53,7 +53,8 @@ repository CI tools. A Lua-test skip is not Lua verification.
 
 Use the Python executable from your environment for the commands below. Outputs
 belong under ignored runs/. Existing smoke seeds are for regression checks;
-reserve fresh experiment ranges with `python -m evaluation.seeds --check START COUNT`.
+check that a fresh range is free with `python -m evaluation.seeds --check START COUNT`,
+then reserve it in `evaluation/seeds.py`.
 Never use frozen final-test encounters to select a configuration.
 
 ```text
@@ -71,4 +72,3 @@ Training remains available through `python train.py --help`; value collection
 and fitting through `python value_training.py --help`; exact planner evaluation
 through `python -m evaluation.planning_eval --help`. These tools are maintained
 for reproducibility and targeted research; new sweeps need an explicit question.
-Policy vectors/action indices are simulator-specific and do not transfer to BG3.

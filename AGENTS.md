@@ -69,7 +69,8 @@ Each fact has one home. Read it before changing what it covers.
   read it with `git fetch origin history && git show origin/history:HISTORY.md`.
   How to append is at its top.
 - `bg3/h0/README.md`: the Windows procedure for installing, capturing with and
-  verifying the in-game collector.
+  verifying the in-game collector, and the collector's observed facts, event
+  signatures and limitations.
 - A module's docstring: that module's contract.
 - A decision comment: a decision that constrains only the code beside it.
 - PR bodies and Git history: how the code got here.
@@ -142,13 +143,10 @@ regression. Don't test structure, mocks, constants or argument wiring.
 
 A behavior-preserving refactor puts a line reading exactly `Behavior: preserve`
 in the PR body. CI then runs `scripts/compare_refactor.py` against the base
-commit. It fails if a scenario's result changes or errors, or if a changed
-statement never ran in the scenarios. It lists what it can't check: import-time
-changes, definitions and files removed whole whose code never ran, and changed files other than
-tests, Markdown and the Python in `agents/`, `combat/`, `evaluation/`,
-`integration/`, `train.py` and `value_training.py`. Say in the PR how each was
-verified. The refactor may then delete or rewrite tests that checked
-implementation, with the reason stated in the PR.
+commit; its docstring says what it compares and which changes it can only
+list. Say in the PR how each listed change was verified. The refactor may then
+delete or rewrite tests that checked implementation, with the reason stated in
+the PR.
 
 ## Evidence
 
@@ -166,13 +164,10 @@ proxies such as validation loss. Reserve encounter seeds in
 `evaluation/seeds.py` before running; a PR that only reserves seeds skips
 review. Never use held-out final-test ranges for development.
 
-| What | Where |
-| --- | --- |
-| Raw output, traces, result JSON, trained models | `runs/` (git-ignored); never committed |
-| Live game captures | An archive root outside the repo, with location and retention recorded; deleted only by the owner |
-| Experiment history | `HISTORY.md` on the orphan `history` branch |
-| Results that current decisions rest on | `docs/RESULTS.md` (the cache) |
-| Hypotheses about the game | `docs/GAME_KNOWLEDGE.md`, labeled unverified |
+Raw output, traces, result JSON and trained models go in `runs/`
+(git-ignored) and are never committed. Live game captures go in an archive root
+outside the repo, with location and retention recorded in the history entry;
+only the owner deletes them.
 
 **History.** Every exploration and experiment gets one entry in `HISTORY.md`,
 with:

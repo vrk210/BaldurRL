@@ -29,8 +29,8 @@ evidence of live BG3 behavior. The checker reads three purpose prefixes:
 | `agents/tactical_heuristics.py` | supported | M5/M6 named heuristic variants. |
 | `agents/value_functions.py` | supported | Heuristic/learned frontier values; no combat mechanics. |
 | `bg3/h0/Mods/BaldurRL_H0/ScriptExtender/Config.json` | supported | config: Script Extender module settings. |
-| `bg3/h0/Mods/BaldurRL_H0/ScriptExtender/Lua/BootstrapClient.lua` | supported | Client diagnostic bootstrap; no action execution. |
-| `bg3/h0/Mods/BaldurRL_H0/ScriptExtender/Lua/BootstrapServer.lua` | supported | Server lifecycle and console entry points: !baldurrl_snapshot, !baldurrl_inspect; passive only. |
+| `bg3/h0/Mods/BaldurRL_H0/ScriptExtender/Lua/BootstrapClient.lua` | supported | Intentionally empty client bootstrap; H0 runs only on the server. |
+| `bg3/h0/Mods/BaldurRL_H0/ScriptExtender/Lua/BootstrapServer.lua` | supported | Server lifecycle and console entry points: !baldurrl_snapshot, !baldurrl_inspect, !baldurrl_stop, !baldurrl_start; passive only. |
 | `bg3/h0/Mods/BaldurRL_H0/ScriptExtender/Lua/Emitter.lua` | supported | Session sequence allocation and immutable record staging. |
 | `bg3/h0/Mods/BaldurRL_H0/ScriptExtender/Lua/Inspect.lua` | supported | Read-only entity/component probe; diagnostic output stays outside records. |
 | `bg3/h0/Mods/BaldurRL_H0/ScriptExtender/Lua/Observation.lua` | supported | Best-effort passive BG3 facts; absent fields remain unknown. |

@@ -119,8 +119,7 @@ The complete developer environment is documented in the root README.
    ```
 
    Inspect one session's records directory, never staging or a multi-session
-   parent. Reload/reset or `!baldurrl_start` creates a fresh namespace, never a
-   continuation of an old sequence. Module --help contains detailed options.
+   parent. Module --help contains detailed options.
 
 Offline CI checks Lua with stubbed game APIs, Python on Windows 3.11/3.13 and
 fake-converter packaging; everything else needs the live checks below. The ready
@@ -131,9 +130,7 @@ marker/publication contract is in [BG3_INTEGRATION.md](../../docs/BG3_INTEGRATIO
 Snapshots occur at session start, combat/entry/round/turn boundaries, damage,
 miss, critical hit, and death, plus explicit console requests. They run after
 the corresponding Osiris callback; they are **not** guaranteed to be an animation
-completion or a human decision boundary. No per-frame polling or background Lua
-timer is installed. The Python publisher polls files every 0.5 seconds only when
-`--watch` is supplied.
+completion or a human decision boundary.
 
 | Snapshot fact | Read-only source | Conservative behavior |
 | --- | --- | --- |
@@ -188,27 +185,6 @@ attacker ownership, spell type/element, or damage cause; these arguments are not
 repurposed into unrelated fields. Owner entity IDs are observed for snapshots.
 UsingSpellAtPosition is outside this minimal H0 subscription set.
 
-## Offline validation
-
-Install the pinned minimal manifest and use this environment's Python:
-
-```text
-python -m pip install -r requirements-harness-test.txt
-python -m pytest tests/test_bg3_h0_lua.py tests/test_integration_publish.py
-```
-
-The Windows workflow also runs every integration test and the preflight,
-session-runner and trial tests. The root README gives the pinned full-suite setup.
-
-`test_bg3_h0_lua.py` uses the **real Lua 5.4 runtime** in `lupa.lua54`, loading the
-actual mod scripts with stubbed Ext/Osiris calls and a real temporary filesystem.
-It checks the event trace through `parse_record`, round-trips all produced records,
-inspects it with the existing reader, checks session resets, unknown facts,
-shared turns, JSON escaping, and failed writes. These tests explicitly skip if
-Lupa is unavailable; a skip is not Lua validation. Its metadata/layout test and
-`test_integration_publish.py` are **Python/static-only** tests; they do not execute
-Lua. No tests emulate engine timing or prove an installed SE version works.
-
 ## Live-verification acceptance checks (all pending)
 
 - [ ] Record BG3/SE versions; confirm updater, console, package activation, server
@@ -245,6 +221,7 @@ Lua. No tests emulate engine timing or prove an installed SE version works.
   excluding queued old snapshots. Acceptance and callback start are insufficient.
 
 Keep unique live captures under one ignored/external session archive; record its
-location, game/SE/code versions and retention condition in the results summary.
+location, game/SE/code versions and retention condition in its experiment-history
+entry.
 Inspect anomalies before summarizing or retiring evidence; preserve unresolved
 examples rather than retaining duplicate raw bundles indefinitely.

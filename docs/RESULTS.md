@@ -2,11 +2,9 @@
 
 Each entry holds the numbers that one current decision rests on, the code area
 concerned, and the experiment-history entries that record how they were
-measured. Read only the entries for the area you're touching. The full record
-of every experiment, with its method, irregularities and open leads, is
-`HISTORY.md` on the `history` branch:
-`git fetch origin history && git show origin/history:HISTORY.md`. How entries
-enter and leave this cache is in [AGENTS.md](../AGENTS.md#evidence).
+measured. Read only the entries for the area you're touching. How to read the
+history is in [AGENTS.md](../AGENTS.md#where-things-live); how entries enter and
+leave this cache is under [Evidence](../AGENTS.md#evidence).
 
 Seed ranges, including spent and frozen ones, are in `evaluation/seeds.py`.
 
