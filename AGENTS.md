@@ -62,6 +62,9 @@ Each fact has one home. Read it before changing what it covers.
   (records, commands, transport, recovery) and the decisions about them.
 - `docs/GAME_KNOWLEDGE.md`: facts and hypotheses about the game, each with its
   evidence label.
+- `docs/SMALL_MODEL_PLAN.md`: the plan for the small-model agent: decisions
+  with their status, open questions and gates. The one document that describes
+  intended rather than current behavior; update it when a decision changes.
 - `docs/RESULTS.md`: the cache. It holds the numbers that current decisions
   rest on, each citing its history entry.
 - `HISTORY.md` on the orphan `history` branch: the experiment history, one entry
@@ -69,7 +72,8 @@ Each fact has one home. Read it before changing what it covers.
   read it with `git fetch origin history && git show origin/history:HISTORY.md`.
   How to append is at its top.
 - `bg3/h0/README.md`: the Windows procedure for installing, capturing with and
-  verifying the in-game collector.
+  verifying the in-game collector, and the collector's observed facts, event
+  signatures and limitations.
 - A module's docstring: that module's contract.
 - A decision comment: a decision that constrains only the code beside it.
 - PR bodies and Git history: how the code got here.
@@ -142,13 +146,10 @@ regression. Don't test structure, mocks, constants or argument wiring.
 
 A behavior-preserving refactor puts a line reading exactly `Behavior: preserve`
 in the PR body. CI then runs `scripts/compare_refactor.py` against the base
-commit. It fails if a scenario's result changes or errors, or if a changed
-statement never ran in the scenarios. It lists what it can't check: import-time
-changes, definitions and files removed whole whose code never ran, and changed files other than
-tests, Markdown and the Python in `agents/`, `combat/`, `evaluation/`,
-`integration/`, `train.py` and `value_training.py`. Say in the PR how each was
-verified. The refactor may then delete or rewrite tests that checked
-implementation, with the reason stated in the PR.
+commit; its docstring says what it compares and which changes it can only
+list. Say in the PR how each listed change was verified. The refactor may then
+delete or rewrite tests that checked implementation, with the reason stated in
+the PR.
 
 ## Evidence
 
@@ -166,13 +167,10 @@ proxies such as validation loss. Reserve encounter seeds in
 `evaluation/seeds.py` before running; a PR that only reserves seeds skips
 review. Never use held-out final-test ranges for development.
 
-| What | Where |
-| --- | --- |
-| Raw output, traces, result JSON, trained models | `runs/` (git-ignored); never committed |
-| Live game captures | An archive root outside the repo, with location and retention recorded; deleted only by the owner |
-| Experiment history | `HISTORY.md` on the orphan `history` branch |
-| Results that current decisions rest on | `docs/RESULTS.md` (the cache) |
-| Hypotheses about the game | `docs/GAME_KNOWLEDGE.md`, labeled unverified |
+Raw output, traces, result JSON and trained models go in `runs/`
+(git-ignored) and are never committed. Live game captures go in an archive root
+outside the repo, with location and retention recorded in the history entry;
+only the owner deletes them.
 
 **History.** Every exploration and experiment gets one entry in `HISTORY.md`,
 with:
@@ -204,9 +202,12 @@ the owner hands a task the history entry it rests on.
 - Adding a document is the owner's decision.
 - This file holds only how we work and where things live. Everything else
   goes in its home under *Where things live*.
-- Update documents in the same PR as the code.
+- Update documents in the same PR as the code. A change that touches only
+  Markdown files, such as rules, plans or notes, needs no PR or review: run
+  `python scripts/check_repository.py`, then commit straight to `main`.
 - State each fact and caveat once, in its home, and link to it elsewhere.
-- Describe only the current system.
+- Describe only the current system; `docs/SMALL_MODEL_PLAN.md` alone describes
+  intended behavior.
 
 ## Review, then PR
 
@@ -251,15 +252,32 @@ analysis gets the correctness review.
 - **Deletions** that the change makes unnecessary go in the same PR. Unrelated
   cleanup gets its own PR.
 - **Contents:** no experiment code, and nothing without a current caller.
-- **Body**, in four parts:
-  - **Outcome:** what is true after this merges.
+- **Body:** written for the owner, who reads it before the diff, and for an
+  outsider who knows the project's goal but not its vocabulary. Either should
+  learn what changed, why, and how we know. Use plain sentences and describe
+  things by what they are, never by internal codes: "the practice fight with
+  two fighters against three enemies", not its stage code; "an earlier
+  experiment", not its history number; "a trained win-chance network", not its
+  file nickname. Explain a technical term in a few words the first time, say
+  what each number means in practice, and name a file or function only when
+  the reader needs it. Four parts:
+  - **Outcome:** what is true after this merges, with each key decision and
+    its reason.
   - **Why it matters:** the goal or decision it serves.
-  - **Evidence:** live or practice results with exact commands, and the review
-    findings with their resolutions.
-  - **Not done:** what remains or didn't work.
+  - **Evidence:** one line per claim: we tested X and observed Y, using Z, and
+    whether Z was live, practice or offline. Give only the numbers that carry
+    the claim, each next to what it is compared with, and anything that
+    weakens it. One line on what review found and what was fixed or declined.
+  - **Not done:** what remains, what didn't work, and what needs the owner.
+
+  Keep each part to a few sentences or bullets. Exact commands, tables and
+  raw numbers go in a collapsed `<details>` block at the end, so they can be
+  rerun; a `Behavior: preserve` line stays at the top.
+  [PR #27](https://github.com/vrk210/BaldurRL/pull/27) is the template.
 - **Checks:** before opening it, run what CI runs:
   `python scripts/check_repository.py`, `python -m ruff check .` and
   `python -m pytest -q`.
 - **Merging and branches:** the owner merges, or an agent the owner explicitly
   asks to. Agents never force-push. They don't bypass branch rules or push to
-  another agent's branch without the owner's agreement.
+  another agent's branch without the owner's agreement; pushing a
+  Markdown-only change to `main` (see *Documentation*) is agreed.

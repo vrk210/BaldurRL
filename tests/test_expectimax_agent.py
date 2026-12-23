@@ -55,9 +55,9 @@ def test_unbounded_search_reproduces_independent_m2_optimum(m2_solution, state):
     base, V, _ = m2_solution
     f, e0, e1, sw, su, cl, a, b = state
     obs = m2_obs(base, f, e0, e1, sw, su, cl, a, b)
-    agent = ExpectimaxAgent("m2", depth=None, always_search=True)
-    agent.choose_action(obs, legal_mask(agent.model_for(obs), obs))
-    assert agent.last_diagnostics.value == pytest.approx(V[oracle_index(obs)], abs=1e-12)
+    agent = ExpectimaxAgent("m2", depth=None)
+    q_values, _ = agent.action_values(agent.model_for(obs).state_from_observation(obs))
+    assert max(q for _, q in q_values) == pytest.approx(V[oracle_index(obs)], abs=1e-12)
 
 
 def test_exact_leaf_gives_exact_root_q_values(m2_solution):

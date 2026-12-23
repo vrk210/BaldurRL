@@ -30,7 +30,7 @@ if no ally survives. Any such successor consumes a planner turn boundary.
 Victory requires all enemies dead and an ally surviving; defeat requires all
 allies dead (including an injected both-sides-dead state). Rewards are terminal
 +1/-1, otherwise zero; finishing round 50 without an outcome truncates at 50.
-No shaping is supported. Terminal active index is first living ally or 0.
+Terminal active index is first living ally or 0.
 
 Observation builders fix unnormalized float32 ordering: active index, ally
 blocks in slot order, enemy blocks in slot order, round last. M5 has 63 fields:
@@ -233,10 +233,8 @@ class TacticalCombatEnv(gym.Env[np.ndarray, int]):
 
     metadata = {"render_modes": []}
 
-    def __init__(self, stage: str = "m5", reward_mode: str = "terminal") -> None:
+    def __init__(self, stage: str = "m5") -> None:
         _check_stage(stage)
-        if reward_mode != "terminal":
-            raise ValueError(f"Reward mode {reward_mode!r} is unavailable for {stage}")
         super().__init__()
         self.stage = stage
         self.rules = STAGE_RULES[stage]

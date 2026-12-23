@@ -21,7 +21,7 @@ evidence of live BG3 behavior. The checker reads three purpose prefixes:
 | `.github/workflows/repository.yml` | supported | Inventory/lint checks and the full Windows test suite. |
 | `.github/workflows/windows-harness.yml` | supported | Offline Windows harness verification; no game execution. |
 | `agents/__init__.py` | supported | Package marker; no entry point. |
-| `agents/expectimax_agent.py` | supported | Exact chance search with bounded turn/decision horizons. |
+| `agents/expectimax_agent.py` | supported | Exact chance search over whole turns, to a fixed depth or to the end. |
 | `agents/heuristic_agent.py` | supported | Supported stage heuristics and threat-aware baseline. |
 | `agents/policy.py` | supported | Model-independent policy interface. |
 | `agents/random_agent.py` | supported | Seeded random legal-action baseline. |
@@ -29,8 +29,8 @@ evidence of live BG3 behavior. The checker reads three purpose prefixes:
 | `agents/tactical_heuristics.py` | supported | M5/M6 named heuristic variants. |
 | `agents/value_functions.py` | supported | Heuristic/learned frontier values; no combat mechanics. |
 | `bg3/h0/Mods/BaldurRL_H0/ScriptExtender/Config.json` | supported | config: Script Extender module settings. |
-| `bg3/h0/Mods/BaldurRL_H0/ScriptExtender/Lua/BootstrapClient.lua` | supported | Client diagnostic bootstrap; no action execution. |
-| `bg3/h0/Mods/BaldurRL_H0/ScriptExtender/Lua/BootstrapServer.lua` | supported | Server lifecycle and console entry points: !baldurrl_snapshot, !baldurrl_inspect; passive only. |
+| `bg3/h0/Mods/BaldurRL_H0/ScriptExtender/Lua/BootstrapClient.lua` | supported | Intentionally empty client bootstrap; H0 runs only on the server. |
+| `bg3/h0/Mods/BaldurRL_H0/ScriptExtender/Lua/BootstrapServer.lua` | supported | Server lifecycle and console entry points: !baldurrl_snapshot, !baldurrl_inspect, !baldurrl_stop, !baldurrl_start; passive only. |
 | `bg3/h0/Mods/BaldurRL_H0/ScriptExtender/Lua/Emitter.lua` | supported | Session sequence allocation and immutable record staging. |
 | `bg3/h0/Mods/BaldurRL_H0/ScriptExtender/Lua/Inspect.lua` | supported | Read-only entity/component probe; diagnostic output stays outside records. |
 | `bg3/h0/Mods/BaldurRL_H0/ScriptExtender/Lua/Observation.lua` | supported | Best-effort passive BG3 facts; absent fields remain unknown. |
@@ -54,7 +54,7 @@ evidence of live BG3 behavior. The checker reads three purpose prefixes:
 | `combat/tactical_env.py` | supported | M5/M6 sampling, turns, observations and episode outcomes. |
 | `combat/tactical_transitions.py` | supported | Validated observation decoding used by the production table model; independent replay dynamics retained for verification. |
 | `combat/tactics.py` | supported | M5/M6 conditions, reach, enemy policies and turn lifecycle. |
-| `combat/transitions.py` | supported | Planner protocol, registry and M0–M4 exact dynamics. |
+| `combat/transitions.py` | supported | Planner protocol, per-stage model lookup and M0–M4 exact dynamics. |
 | `combat/turns.py` | supported | Deterministic turn order, dead-actor skipping and rounds. |
 | `evaluation/__init__.py` | supported | Package marker; no entry point. |
 | `evaluation/compare.py` | supported | CLI: python -m evaluation.compare; outcome/trace comparison. |
@@ -74,7 +74,7 @@ evidence of live BG3 behavior. The checker reads three purpose prefixes:
 | `integration/publish.py` | supported | CLI: python -m integration.publish; ready-marker record publication. |
 | `integration/reader.py` | supported | Ordered passive-record reader; preserve compatibility. |
 | `integration/schema.py` | supported | Versioned passive GameSnapshot/GameEvent records; preserve compatibility. |
-| `integration/serialization.py` | supported | Strict passive-record JSON decoding/encoding. |
+| `integration/serialization.py` | supported | Strict passive-record JSON decoding/encoding; strict JSON parser for protocol and trial files. |
 | `integration/session_runner.py` | supported | CLI: python -m integration.session_runner; isolated capture archival and health. |
 | `integration/windows_preflight.py` | supported | CLI: python -m integration.windows_preflight; read-only installation checks. |
 | `pyproject.toml` | supported | Pinned-tool lint configuration; no packaging framework. |

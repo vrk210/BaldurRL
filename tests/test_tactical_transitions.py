@@ -6,9 +6,7 @@ import numpy as np
 import pytest
 
 import combat.tactics as tactics
-from agents.expectimax_agent import ExpectimaxAgent
 from agents.random_agent import RandomAgent
-from agents.value_functions import make_layout, value_features
 from combat.damage import DamageSpec
 from combat.distributions import attack_damage_distribution
 from combat.rolls import RollMode, resolve_attack_with_mode, roll_attack
@@ -92,7 +90,6 @@ def test_collapsed_draws_are_restored_after_enumeration():
 @pytest.mark.parametrize("stage", ["m5", "m6"])
 def test_observation_round_trip_and_legality(stage):
     for obs in _visited_states(stage, 51300):
-        env = make_env(stage)
         model = transition_model(stage, obs)
         state = model.state_from_observation(obs)
         np.testing.assert_array_equal(model.observations([state])[0], obs)
@@ -143,31 +140,6 @@ def test_enemy_phase_matches_sampling(stage):
         if samples * p >= 20:
             sd = np.sqrt(samples * p * (1 - p))
             assert abs(counts[successor] - samples * p) < 5.5 * sd
-
-
-def test_afterstate_features_zero_per_turn_fields():
-    layout = make_layout("m6")
-    env = make_env("m6")
-    obs, _ = env.reset(seed=3)
-    features = value_features(layout, obs[None], afterstate=True)[0]
-    fields = env.observation_fields
-    for name in ("ally_0_action_count", "ally_1_bonus_action_count", "ally_0_movement_count", "ally_1_disengaged"):
-        assert features[fields.index(name)] == 0.0
-    for name in ("ally_0_hp", "ally_0_trip_count", "ally_0_action_surge_count", "ally_1_cleave_count"):
-        assert features[fields.index(name)] > 0.0
-
-
-def test_one_decision_planner_scores_end_turn_by_afterstate():
-    env = make_env("m5")
-    obs, _ = env.reset(seed=11)
-    leaf = lambda observations: np.full(len(observations), 0.4)  # noqa: E731
-    after = lambda observations: np.full(len(observations), 0.9)  # noqa: E731
-    agent = ExpectimaxAgent("m5", depth=1, leaf_value=leaf, afterstate_value=after, decision_horizon=1)
-    action = agent.choose_action(obs, env.action_masks())
-    q = dict(agent.last_diagnostics.q_values)
-    assert env.action_names[action] == "END_TURN"
-    assert q[action] == pytest.approx(0.9)
-    assert set(q) == set(np.flatnonzero(env.action_masks()).tolist())
 
 
 def test_lethal_advance_passes_the_turn():

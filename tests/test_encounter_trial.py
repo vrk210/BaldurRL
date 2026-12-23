@@ -9,7 +9,7 @@ from integration.commands import (
     PostExecutionObservation,
 )
 from integration.encounter_trial import (
-    CaptureOrigin, Status, TrialKind, analyze_file, analyze_trial, init_trial, main, parse_trial,
+    CaptureOrigin, TrialKind, analyze_file, analyze_trial, init_trial, main, parse_trial,
     trial_template,
 )
 from integration.schema import (
@@ -173,7 +173,7 @@ def test_resource_delta_allows_rounding_but_rejects_actual_cost_mismatch(tmp_pat
 
 
 def test_public_feedback_reads_results_and_validated_attestations(tmp_path):
-    session = autonomous_session(tmp_path / 'session', None, resolved=True)
+    session = autonomous_session(tmp_path / 'session', resolved=True)
     write_records(session.records, fixture_records())
     feedback = session.read_feedback()
     assert [item.status for item in feedback if isinstance(item, CommandAcknowledgement)] == [
@@ -238,7 +238,7 @@ def test_turn_refresh_makes_cost_attribution_inconclusive(tmp_path):
     assert check(report, "resources")["status"] == "INCONCLUSIVE"
 
 
-def autonomous_session(path, records, *, resolved):
+def autonomous_session(path, *, resolved):
     session = CommandSession(path)
     command = ActionCommand(1, "command-1", 1, "actor", ActionType.USE_ABILITY,
                             TargetKind.ENTITY, "combat", "Attack_MainHand", "target")
@@ -255,7 +255,7 @@ def autonomous_session(path, records, *, resolved):
 
 
 def test_autonomous_accepted_only_is_inconclusive(tmp_path):
-    session = autonomous_session(tmp_path / "session", None, resolved=False)
+    session = autonomous_session(tmp_path / "session", resolved=False)
     records = session.records
     write_records(records, fixture_records())
     spec = replace(trial("autonomous_attack", command_id="command-1", completion_evidence=None),
@@ -266,7 +266,7 @@ def test_autonomous_accepted_only_is_inconclusive(tmp_path):
 
 
 def test_autonomous_resolved_with_confirmation_passes(tmp_path):
-    session = autonomous_session(tmp_path / "session", None, resolved=True)
+    session = autonomous_session(tmp_path / "session", resolved=True)
     records = session.records
     write_records(records, fixture_records())
     spec = replace(trial("autonomous_attack", command_id="command-1", completion_evidence=None),
@@ -276,7 +276,7 @@ def test_autonomous_resolved_with_confirmation_passes(tmp_path):
 
 
 def test_mismatched_autonomous_command_fails(tmp_path):
-    session = autonomous_session(tmp_path / "session", None, resolved=True)
+    session = autonomous_session(tmp_path / "session", resolved=True)
     records = session.records
     write_records(records, fixture_records())
     spec = replace(trial("autonomous_attack", command_id="command-1", completion_evidence=None,
@@ -388,7 +388,7 @@ def test_boundary_combat_mismatch_fails(tmp_path):
 def test_autonomous_records_must_belong_to_session_and_analysis_does_not_create_dirs(tmp_path):
     external_records = tmp_path / "external"
     write_records(external_records, fixture_records())
-    session = autonomous_session(tmp_path / "session", None, resolved=False)
+    session = autonomous_session(tmp_path / "session", resolved=False)
     spec = replace(trial("autonomous_attack", command_id="command-1", completion_evidence=None),
                    after_sequence=5)
     with pytest.raises(ValueError, match="records subdirectory"):

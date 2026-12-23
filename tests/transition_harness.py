@@ -76,7 +76,7 @@ class ScriptedRng:
         return np.int64(value)
 
 
-def exhaustive_distribution(env, model: RosterTransitionModel, state: State, action: int) -> dict[State, float]:
+def exhaustive_distribution(env, state: State, action: int) -> dict[State, float]:
     """Enumerate every RNG path through the real `env.step` (odometer order)."""
     results: dict[State, float] = defaultdict(float)
     prefix: list[int] = []
@@ -95,7 +95,7 @@ def exhaustive_distribution(env, model: RosterTransitionModel, state: State, act
         prefix = [value for value, _, _ in draws[:position]] + [draws[position][0] + 1]
 
 
-def sampled_counts(env, model: RosterTransitionModel, state: State, action: int, samples: int, seed: int) -> dict[State, int]:
+def sampled_counts(env, state: State, action: int, samples: int, seed: int) -> dict[State, int]:
     counts: dict[State, int] = defaultdict(int)
     rng = np.random.default_rng(seed)
     for _ in range(samples):

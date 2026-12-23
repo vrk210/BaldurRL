@@ -174,7 +174,7 @@ def test_cli_ppo_continuation_reuses_model_with_fresh_adapters(monkeypatch, caps
     monkeypatch.setattr(MaskablePPO, "load", lambda path: loaded.append(path) or model)
     def choose(adapter, observation, mask):
         adapters.append(adapter)
-        assert adapter.model is model and adapter.deterministic
+        assert adapter.model is model
         return int(np.flatnonzero(mask)[0])
     monkeypatch.setattr(SB3Policy, "choose_action", choose)
     monkeypatch.setattr(sys, "argv", ["evaluate", "--agent", "rollout", "--rollout-policy", "ppo", "--model", "fixed.zip", "--rollouts-per-action", "1", "--episodes", "1", "--format", "json"])

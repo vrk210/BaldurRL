@@ -11,7 +11,6 @@ from combat.resources import Resource
 from combat.stages import make_env
 from combat.transitions import (
     Status,
-    register_transition_model,
     transition_model,
 )
 
@@ -94,12 +93,9 @@ def test_observation_round_trip_and_legality(stage):
             raise ValueError("M0 has no randomized encounter statistics")
 
 
-def test_registry_rejects_unknown_stage_and_accepts_plugins():
-    with pytest.raises(ValueError):
+def test_transition_model_rejects_unknown_stage():
+    with pytest.raises(ValueError, match="m99"):
         transition_model("m99", np.zeros(3))
-    sentinel = object()
-    register_transition_model("plugin_test", lambda stage, obs: sentinel)
-    assert transition_model("plugin_test", np.zeros(1)) is sentinel
 
 
 # ---------------------------------------------------------------- exhaustive checks
@@ -134,7 +130,7 @@ def test_enumeration_equals_exhaustive_rng_paths(case):
     legal = model.legal_actions(state)
     assert model.legal_actions(state) == tuple(np.flatnonzero(env.action_masks()))
     for action in legal:
-        expected = exhaustive_distribution(env, model, state, action)
+        expected = exhaustive_distribution(env, state, action)
         enumerated = dict((s, p) for p, s in model.outcomes(state, action))
         assert len(enumerated) == len(model.outcomes(state, action)), "successors must be merged"
         assert abs(sum(enumerated.values()) - 1.0) < 1e-12
@@ -183,7 +179,7 @@ def test_three_enemy_steps_match_sampling(action_name):
     action = env.action_names.index(action_name)
     expected = dict((s, p) for p, s in model.outcomes(state, action))
     samples = 20_000
-    counts = sampled_counts(env, model, state, action, samples, seed=99)
+    counts = sampled_counts(env, state, action, samples, seed=99)
     assert set(counts) <= set(expected)
     assert max_abs_z(counts, expected, samples) < 5.0
 

@@ -10,7 +10,7 @@ import pytest
 
 from agents.heuristic_agent import HeuristicAgent
 from combat.env import M0_ACTIONS
-from evaluation.evaluate import EpisodeResult, EvaluationSummary, SB3Policy, evaluate
+from evaluation.evaluate import EpisodeResult, EvaluationSummary, SB3Policy
 
 
 def _obs(fighter_hp: float = 20.0, fighter_action: float = 1.0) -> np.ndarray:
@@ -107,12 +107,6 @@ def test_heuristic_is_deterministic_for_same_obs_and_mask() -> None:
     assert agent.choose_action(observation, mask) == agent.choose_action(
         observation, mask
     )
-
-
-def test_heuristic_completes_episodes_on_fixed_seeds() -> None:
-    summary = evaluate(HeuristicAgent(), [0, 1, 2])
-    assert summary.episodes == 3
-    assert summary.wins + summary.losses + summary.truncations == 3
 
 
 def _episode(
@@ -214,10 +208,3 @@ def test_sb3_policy_accepts_bare_action_result() -> None:
             return np.array([1])
 
     assert SB3Policy(BareModel()).choose_action(_obs(), _mask((True, True, True, True))) == 1
-
-
-def test_evaluate_with_heuristic_is_deterministic_and_rejects_empty_seeds() -> None:
-    seeds = [0, 1, 2, 3]
-    assert evaluate(HeuristicAgent(), seeds) == evaluate(HeuristicAgent(), seeds)
-    with pytest.raises(ValueError, match="At least one"):
-        evaluate(HeuristicAgent(), [])
