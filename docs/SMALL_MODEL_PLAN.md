@@ -59,7 +59,8 @@ dialogue, exploration and navigation.
   because `Osi.UseSpell` skips player preconditions.
 - **Reference point:** a frontier model (Claude Opus 5.5) is reported to have
   played the whole game on Explorer: 38.9 hours, 20,809 tool calls, $711, with 91
-  of 149 fights reloaded. *Unverified.*
+  of 149 fights reloaded, while its setup was being fixed during the run.
+  *Unverified.*
 
 ## Decisions
 
@@ -489,7 +490,7 @@ coordinates, so it waits on the same freeze decision as option C.
 *Estimate, not a measurement.* Combat and dialogue may work at 1.5–4B with good
 data; the full game with navigation and memory more like 7–14B. The size ladder
 answers it. Opus's recorded mistakes were zero-shot habits, which training fixes;
-they don't bound a trained specialist. Reported play ranks them
+they don't bound a trained specialist. A report ranks them
 (*unverified*; Opus on Explorer before script casts rolled dice, from records that
 skew toward fights that went badly):
 

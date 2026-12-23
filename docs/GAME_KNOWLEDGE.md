@@ -142,8 +142,8 @@ Reported from play outside BaldurRL on Patch 8 Hotfix 11 (Steam build 27290467);
 
 Mostly from before script casts rolled dice. They are hypotheses for the model to test, never harness rules.
 
-- Focus fire weighted by threat: kill casters, revivers, bombers and spawners first (the most repeated lesson in recorded LLM play). This concerns BG3 revival, not the simulator Healer, and doesn't override [tactical hypothesis 1](#simulator-tactical-evidence-hypotheses-for-bg3).
-- Get the downed up at once (9 lessons). Nothing measured supports a healing HP threshold in the real game.
+- Focus fire weighted by threat: kill casters, revivers, bombers and spawners first (repeated in about 18 of 67 recorded lessons). This concerns BG3 revival, not the simulator Healer, and doesn't override [tactical hypothesis 1](#simulator-tactical-evidence-hypotheses-for-bg3).
+- Get the downed up at once (9 of the 67). Nothing measured supports a healing HP threshold in the real game.
 - Hold chokepoints with casters behind; spread more than 4.5 m apart against area damage (repeated observation).
 - Take high ground or break line of sight: one fight took three reloads against enemies on high ground, then a clean win once the party took it.
 - Use multi-hit attacks against per-hit damage caps: 11 of 14 hits on one boss did 1 damage each (measured once).
