@@ -9,10 +9,10 @@ formula is restated here.
 
 MLP inputs divide by observation-space highs and zero inactive allies' per-turn
 fields: those fields reset before the ally next acts. Afterstate values zero
-all allies' per-turn fields and train only on END_TURN rows. EnsembleValue
-averages logits. These are frontier estimates, not exact combat values; lower
-validation loss alone does not establish better play. Evaluation must use fresh
-paired encounters. Measured comparisons are cached in docs/RESULTS.md.
+all allies' per-turn fields and train only on END_TURN rows. These are frontier
+estimates, not exact combat values; lower validation loss alone does not
+establish better play. Evaluation must use fresh paired encounters. Measured
+comparisons are cached in docs/RESULTS.md.
 
 """
 
@@ -225,19 +225,6 @@ class MLPValue:
 
     def __call__(self, observations: np.ndarray) -> np.ndarray:
         return 1.0 / (1.0 + np.exp(-self.logits(observations)))
-
-
-class EnsembleValue:
-    """Average of several value functions' logits (reduces exploitable noise)."""
-
-    def __init__(self, members: list[MLPValue]) -> None:
-        if not members:
-            raise ValueError("An ensemble needs at least one member")
-        self.members = members
-
-    def __call__(self, observations: np.ndarray) -> np.ndarray:
-        logits = np.mean([member.logits(observations) for member in self.members], axis=0)
-        return 1.0 / (1.0 + np.exp(-logits))
 
 
 def value_features(

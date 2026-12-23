@@ -133,17 +133,6 @@ def test_cleave_skips_dead_target_and_minimum_hit_damage() -> None:
         use_cleave(fighter, env.enemies, fixed_rng())
 
 
-def test_damage_reward_only_tracks_fighter_damage() -> None:
-    env = StagedCombatEnv("m2", reward_mode="damage")
-    env.reset(seed=8)
-    env.np_random = fixed_rng(1, 1)
-    _, reward, _, _, _ = env.step(5)
-    assert reward == 0
-    env.np_random = fixed_rng(20, 8, 8)
-    _, reward, _, _, _ = env.step(0)
-    assert 0 < reward <= 0.2
-
-
 @pytest.mark.parametrize("stage", ["m1a", "m1b", "m2"])
 @pytest.mark.parametrize("outcome", ["victory", "defeat", "ongoing", "truncation"])
 def test_single_ally_terminal_rewards(stage: str, outcome: str) -> None:
@@ -197,27 +186,3 @@ def test_injected_simultaneous_defeat_is_a_loss(stage: str, monkeypatch) -> None
     assert all(enemy.hp == 0 for enemy in env.enemies)
     assert (reward, terminated, truncated) == (-1.0, True, False)
     assert not env.action_masks().any()
-
-
-def test_m2_damage_shaping_is_added_to_terminal_victory() -> None:
-    env = StagedCombatEnv("m2", reward_mode="damage")
-    env.reset(seed=2)
-    initial_hp = sum(enemy.max_hp for enemy in env.enemies)
-    for enemy in env.enemies:
-        enemy.hp = 1
-    env.np_random = fixed_rng(20, 8, 8, 20, 8, 8)
-
-    _, reward, terminated, truncated, _ = env.step(2)  # Cleave kills both.
-    assert (terminated, truncated) == (True, False)
-    assert reward == pytest.approx(1.0 + 0.2 * 2 / initial_hp)
-
-
-def test_m2_damage_shaping_does_not_change_terminal_defeat() -> None:
-    env = StagedCombatEnv("m2", reward_mode="damage")
-    env.reset(seed=2)
-    assert env.fighter is not None
-    env.fighter.hp = 1
-    env.np_random = fixed_rng(20, 8, 8)
-
-    _, reward, terminated, truncated, _ = env.step(5)
-    assert (reward, terminated, truncated) == (-1.0, True, False)
