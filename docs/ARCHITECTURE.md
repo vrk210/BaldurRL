@@ -58,7 +58,9 @@ evidence of live BG3 behavior. The checker reads three purpose prefixes:
 | `combat/turns.py` | supported | Deterministic turn order, dead-actor skipping and rounds. |
 | `evaluation/__init__.py` | supported | Package marker; no entry point. |
 | `evaluation/compare.py` | supported | CLI: python -m evaluation.compare; outcome/trace comparison. |
+| `evaluation/decision_regret.py` | supported | CLI: python -m evaluation.decision_regret; decision-by-decision M2 exact regret and M4 planner-gap grader. |
 | `evaluation/evaluate.py` | supported | CLI: python -m evaluation.evaluate; seeded episodes, run cards and traces. |
+| `evaluation/leaves/v1_outcome.npz` | supported | config: H10 M4 V1 value leaf loaded by evaluation.decision_regret (sha256 verified by tests/test_decision_regret.py). |
 | `evaluation/paired.py` | supported | CLI: python -m evaluation.paired; paired run-card statistics. |
 | `evaluation/planning_eval.py` | supported | CLI: python -m evaluation.planning_eval; parallel planner evaluation. |
 | `evaluation/seeds.py` | supported | CLI: python -m evaluation.seeds; seed reservations and frozen-set enforcement. |
@@ -90,6 +92,7 @@ evidence of live BG3 behavior. The checker reads three purpose prefixes:
 | `tests/test_bg3_h0_lua.py` | verification-only | pytest verification: bg3 h0 lua. |
 | `tests/test_combat_regression.py` | verification-only | pytest verification: combat regression. |
 | `tests/test_compare_refactor.py` | verification-only | pytest verification: compare refactor. |
+| `tests/test_decision_regret.py` | verification-only | pytest verification: decision grader and committed V1 leaf hash. |
 | `tests/test_encounter_trial.py` | verification-only | pytest verification: encounter trial. |
 | `tests/test_env.py` | verification-only | pytest verification: env. |
 | `tests/test_evaluation.py` | verification-only | pytest verification: evaluation. |

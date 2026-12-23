@@ -140,6 +140,11 @@ class ExpectimaxAgent:
             self._values = {}
         return self._model
 
+    def reset_cache(self) -> None:
+        """Clear the per-turn value cache and turn state so the next search runs cold."""
+        self._values = {}
+        self._turn_ended = False
+
     # ---------------------------------------------------------------- search
     def action_values(self, root: State) -> tuple[tuple[tuple[int, float], ...], _SearchStats]:
         """Exact-chance Q-values of every legal root decision at the configured depth."""
