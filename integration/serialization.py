@@ -1,4 +1,4 @@
-"""Explicit version-one JSON parsing for passive BG3 observations."""
+"""Explicit version-one record decoding and encoding for passive BG3 observations."""
 
 from math import isfinite
 from typing import Any, Mapping

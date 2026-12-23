@@ -2,4 +2,13 @@
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E9", "F63", "F7", "F82", "E701", "E702"]
+select = ["E9", "F63", "F7", "F82", "E701", "E702", "TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"json".msg = "Read and write JSON through json_io, which refuses duplicate fields and NaN/Infinity"
+
+[tool.ruff.lint.per-file-ignores]
+# Tests build their own fixtures; compare_refactor.py runs on older trees that lack json_io.
+"tests/*" = ["TID251"]
+"json_io.py" = ["TID251"]
+"scripts/compare_refactor.py" = ["TID251"]

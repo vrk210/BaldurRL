@@ -84,6 +84,8 @@ def fit(stage: str, train: dict, val: dict, *, hidden: list[int], epochs: int,
     import torch
     from torch import nn
 
+    if not len(train["win"]) or not len(val["win"]):
+        raise ValueError(f"fit needs non-empty data; got {len(train['win'])} training and {len(val['win'])} validation rows")
     torch.manual_seed(seed)
     torch.set_num_threads(threads)
     layout = make_layout(stage)
@@ -123,12 +125,12 @@ def fit(stage: str, train: dict, val: dict, *, hidden: list[int], epochs: int,
             val_bce = float(loss_fn(logits, y_val))
             prob = torch.sigmoid(logits)
             brier = float(((prob - y_val) ** 2).mean())
+        row = dict(epoch=epoch, train_loss=total / len(order), val_bce_outcome=val_bce, val_brier_outcome=brier)
         # A non-finite loss means the weights have diverged; every later epoch would be too.
-        if not all(isfinite(value) for value in (total, val_bce, brier)):
+        if not all(isfinite(value) for value in row.values()):
             diverged = epoch
             break
-        history.append(dict(epoch=epoch, train_loss=total / len(order), val_bce_outcome=val_bce,
-                            val_brier_outcome=brier))
+        history.append(row)
         print(json_io.dumps(history[-1]), flush=True)
         if val_bce < best[0]:
             state = [(m.weight.detach().numpy().T.copy(), m.bias.detach().numpy().copy())

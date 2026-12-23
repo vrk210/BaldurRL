@@ -11,6 +11,9 @@ import json_io
     ('{"a": NaN}', "Nonstandard JSON constant NaN"),
     ('[Infinity]', "Nonstandard JSON constant Infinity"),
     ('-Infinity', "Nonstandard JSON constant -Infinity"),
+    ('{"a": 1e999}', "Number 1e999 is out of range"),
+    ('[-1e999]', "Number -1e999 is out of range"),
+    ("[" * 100_000 + "]" * 100_000, "JSON is nested too deeply to parse"),
 ])
 def test_loads_refuses_duplicate_fields_and_non_finite_numbers(text, error) -> None:
     with pytest.raises(ValueError, match=error):
@@ -29,14 +32,23 @@ def test_load_reads_utf8_with_or_without_a_byte_order_mark(tmp_path) -> None:
 
 @pytest.mark.parametrize(("value", "error"), [
     ({"history": [{"loss": 0.5}, {"loss": float("nan")}]}, r"history\[1\]\.loss is nan"),
-    ([1, float("inf")], r"\[1\] is inf"),
+    ((1, float("inf")), r"\[1\] is inf"),
     (float("-inf"), "the value is -inf"),
 ])
 def test_dumps_refuses_non_finite_numbers_and_says_where(value, error) -> None:
-    with pytest.raises(ValueError, match=f"{error}; JSON has no NaN or Infinity"):
+    with pytest.raises(ValueError, match=f"^{error}; JSON has no NaN or Infinity$"):
         json_io.dumps(value)
 
 
+def test_dumps_refuses_keys_that_collide_and_keeps_other_errors() -> None:
+    with pytest.raises(ValueError, match="cannot be read back: Duplicate JSON field '1'"):
+        json_io.dumps({1: "a", "1": "b"})
+    loop: list = []
+    loop.append(loop)
+    with pytest.raises(ValueError, match="^Circular reference detected$"):
+        json_io.dumps(loop)
+
+
 def test_dumps_round_trips_through_loads() -> None:
-    value = {"b": [1, 2.5, None, True, "x"], "a": {"nested": -0.0}}
+    value = {"b": [1, 2.5, None, True, "x", 1.5e308], "a": {"nested": -0.0}}
     assert json_io.loads(json_io.dumps(value, indent=2, sort_keys=True)) == value

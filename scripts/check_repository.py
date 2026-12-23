@@ -22,8 +22,6 @@ DOCS = {
 }
 ARTIFACT_SUFFIXES = {".json", ".jsonl", ".npz", ".zip", ".log"}
 STATUSES = {"supported", "verification-only"}
-# JSON goes through json_io; compare_refactor.py runs on older trees that lack it.
-STDLIB_JSON_ALLOWED = {"json_io.py", "scripts/compare_refactor.py"}
 ROW = re.compile(r"^\| `([^`]+)` \| ([^|]+?) \| (.+) \|$", re.M)
 LINK = re.compile(r"\[[^\]]*\]\(([^\s)]+)(?:\s+[^)]*)?\)")
 
@@ -78,10 +76,6 @@ def check(root: Path, tracked: set[str]) -> list[str]:
                     for alias in node.names:
                         if alias.name.startswith("_"):
                             errors.append(f"Private-name import {alias.name} in {name}:{node.lineno}")
-                json_import = (isinstance(node, ast.Import) and any(alias.name == "json" for alias in node.names)
-                               or isinstance(node, ast.ImportFrom) and node.module == "json")
-                if json_import and name not in STDLIB_JSON_ALLOWED:
-                    errors.append(f"Standard-library json import in {name}:{node.lineno}; read and write JSON through json_io")
             cli = any(isinstance(node, ast.If) and "__main__" in ast.unparse(node.test) for node in tree.body)
             if cli and "CLI:" not in purpose:
                 errors.append(f"Inventory must identify the CLI: {name}")

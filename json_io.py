@@ -11,6 +11,8 @@ from math import isfinite
 from pathlib import Path
 from typing import Any
 
+_NON_FINITE = "JSON has no NaN or Infinity"
+
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {}
@@ -22,14 +24,25 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def _invalid_constant(value: str) -> None:
-    raise ValueError(f"Nonstandard JSON constant {value}; JSON has no NaN or Infinity")
+    raise ValueError(f"Nonstandard JSON constant {value}; {_NON_FINITE}")
+
+
+def _finite_float(text: str) -> float:
+    value = float(text)
+    if not isfinite(value):
+        raise ValueError(f"Number {text} is out of range; {_NON_FINITE}")
+    return value
 
 
 def loads(text: str | bytes) -> Any:
     """Parse one JSON document. Bytes must be UTF-8; a leading byte-order mark is ignored."""
     if isinstance(text, bytes):
         text = text.decode("utf-8-sig")
-    return json.loads(text, object_pairs_hook=_unique_object, parse_constant=_invalid_constant)
+    try:
+        return json.loads(text, object_pairs_hook=_unique_object, parse_constant=_invalid_constant,
+                          parse_float=_finite_float)
+    except RecursionError:
+        raise ValueError("JSON is nested too deeply to parse") from None
 
 
 def load(path: str | Path) -> Any:
@@ -50,11 +63,20 @@ def _non_finite(value: Any, where: str) -> str | None:
 
 
 def dumps(value: Any, **options: Any) -> str:
-    """Serialize to standard JSON; NaN or Infinity is refused with the path to it."""
+    """Serialize to standard JSON; NaN or Infinity is refused with the path to it.
+
+    Different keys that become the same string (1 and "1") are refused too, so
+    everything written here can be read back by `loads`.
+    """
     try:
-        return json.dumps(value, allow_nan=False, **options)
+        text = json.dumps(value, allow_nan=False, **options)
     except ValueError as exc:
-        found = _non_finite(value, "")
+        found = _non_finite(value, "") if str(exc).startswith("Out of range float values") else None
         if found is None:
             raise
-        raise ValueError(f"{found}; JSON has no NaN or Infinity") from exc
+        raise ValueError(f"{found}; {_NON_FINITE}") from exc
+    try:
+        loads(text)
+    except ValueError as exc:
+        raise ValueError(f"Refusing to write JSON that cannot be read back: {exc}") from exc
+    return text

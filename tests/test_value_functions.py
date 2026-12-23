@@ -87,10 +87,21 @@ def test_fit_stops_where_training_diverges(monkeypatch, good_epochs):
             fit("m4", data, data, **options)
         return
     weights, info = fit("m4", data, data, **options)
+    assert Diverging.steps == good_epochs + 1  # training stopped at the first diverged epoch
     assert info["diverged_at_epoch"] == good_epochs
     assert [row["epoch"] for row in info["history"]] == list(range(good_epochs))
     assert all(np.all(np.isfinite(array)) for layer in weights for array in layer)
     json_io.dumps(info)
+
+
+def test_fit_refuses_empty_data_and_zero_epochs():
+    data = collect("m4", M4ThreatAwareAgent(), range(500, 501))
+    options = dict(hidden=[8], batch_size=8, lr=1e-3, weight_decay=0.0, seed=0, threads=1)
+    empty = {key: value[:0] for key, value in data.items()}
+    with pytest.raises(ValueError, match="fit needs non-empty data; got .* training and 0 validation rows"):
+        fit("m4", data, empty, epochs=1, **options)
+    with pytest.raises(ValueError, match="fit needs at least one epoch"):
+        fit("m4", data, data, epochs=0, **options)
 
 
 def test_collect_labels_every_decision_with_the_episode_outcome():
