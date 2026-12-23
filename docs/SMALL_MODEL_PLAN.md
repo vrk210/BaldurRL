@@ -11,8 +11,8 @@ Labels used below:
 - **Proposed:** recommended, not yet confirmed by the owner.
 - **Open:** needs an owner decision.
 - **Estimate:** arithmetic or judgment, not a measurement.
-- **Third-party:** evidence from [bg3-agent-harness](BG3_HARNESS_LESSONS.md), not
-  verified by us.
+- **Unverified:** a game fact or number not yet checked in a BaldurRL live
+  session; see [BG3_HARNESS_LESSONS.md](BG3_HARNESS_LESSONS.md).
 
 ## Goal
 
@@ -52,10 +52,11 @@ dialogue, exploration and navigation.
 - **Execution decision of 2026-10-09:** send actions through the normal UI
   ([BG3_INTEGRATION.md](BG3_INTEGRATION.md#windows-verification-and-future-execution-path)),
   because `Osi.UseSpell` skips player preconditions.
-- **Prior art.** [BG3_HARNESS_LESSONS.md](BG3_HARNESS_LESSONS.md) collects what
-  bg3-agent-harness learned. Their Claude Opus 5.5 played the whole game on
-  Explorer: 38.9 hours, 20,809 tool calls, $711, with 91 of 149 fights reloaded,
-  on a harness fixed during the run. *Third-party.*
+- **Harness lessons** are collected in
+  [BG3_HARNESS_LESSONS.md](BG3_HARNESS_LESSONS.md).
+- **Reference point:** a frontier model (Claude Opus 5.5) has played the whole game
+  on Explorer through an LLM harness: 38.9 hours, 20,809 tool calls, $711, with 91
+  of 149 fights reloaded, on a harness fixed during the run. *Unverified.*
 
 ## Decisions
 
@@ -73,9 +74,9 @@ All **decided** by the owner on 2026-12-22 unless marked.
      this turn ("melee now / needs Dash / out of range"), line of sight, the
      game's path preview, who an area effect would hit, high ground, hazards and
      surfaces.
-   - Why: geometry from text coordinates is a representation problem. Opus made
-     17 moves beyond its remaining movement before their harness added reach
-     labels (*third-party*). A human gets this information from the screen.
+   - Why: geometry from text coordinates is a representation problem. An Opus agent
+     made 17 moves beyond its remaining movement until reach labels were added
+     (*unverified*). A human gets this information from the screen.
 3. **Teacher–student is the main data source.** A larger model plays the real
    game and its play is recorded in the student's exact format. A planner and the
    student itself also play and label.
@@ -114,17 +115,16 @@ Python bridge
 4. The mod carries out the order and reports the outcome from what changed in the
    game: success, the game's refusal reason, or never started. Outcomes come from
    state differences, not from the game's success and failure events, which mislead
-   (*third-party*).
+   (*unverified*).
 5. The recorder saves the observation, the action and the result.
 
 Combat waits for the model. Outside combat the world keeps running while the model
-thinks (the Esc menu doesn't pause BG3, *third-party*), so it needs a fast local
+thinks (the Esc menu doesn't pause BG3, *unverified*), so it needs a fast local
 model.
 
 ### Observation
 
-Only what a player could see, following bg3-agent-harness's fair-play rule:
-entities only when a party member perceives them, fields the game's UI shows, no
+Only what a player could see: entities only when a party member perceives them, fields the game's UI shows, no
 internal ids or story flags. On top of that, the harness's perception and geometry
 facts from decision 2. HP is exact (current/max), never a rounded percentage.
 Enemy AC appears only once the game reveals it. Hit chance is **not** shown, because
@@ -133,7 +133,7 @@ odds are the model's job; see [Open questions](#open-questions).
 ### Action interface
 
 *Proposed.* Not JSON tool calls: small models handle them badly (Qwen3-1.7B
-described the tools instead of calling them, *third-party*), and JSON wastes
+described the tools instead of calling them, *unverified*), and JSON wastes
 tokens.
 
 - **Main interface:** a compact action language such as `cast fire_bolt e12`,
@@ -146,8 +146,8 @@ tokens.
 
 ### Tools
 
-*Proposed.* About 20 verbs with arguments. bg3-agent-harness ended with 94 tools,
-fine for Opus and too many for a small model.
+*Proposed.* About 20 verbs with arguments. A frontier model copes with dozens of
+specialised tools; a small model learns a few verbs more easily.
 
 | Group | Tools |
 |---|---|
@@ -188,9 +188,8 @@ it does for a player, but no computed routes.
 
 ### How orders reach the game
 
-**Open.** The 2026-10-09 decision says to revisit it on new evidence, and
-bg3-agent-harness supplies some (*third-party*). Removing three ignore flags made the
-game itself refuse illegal casts (4 of 4), though costs then need checking after
+**Open.** The 2026-10-09 decision says to revisit it on new evidence, and there
+is some (*unverified*): removing three ignore flags made the game itself refuse illegal casts (4 of 4), though costs then need checking after
 each action.
 
 | Route | For | Against |
@@ -223,8 +222,8 @@ current simulator.
    simulator fights through the same text interface and is graded against the
    planner. That shows how far to trust its combat labels before any money goes to
    the real game.
-   - **Frontier API (Opus and similar):** the strongest, and it finished the game
-     (*third-party*). **Open:** check the provider's terms on training models with
+   - **Frontier API (Opus and similar):** the strongest, and Opus has finished the game
+     (*unverified*). **Open:** check the provider's terms on training models with
      its outputs; several restrict it.
    - **Large open model on Modal (70B and up):** no terms problem. It exposes its
      full probability over answers, so a student from the same model family can
@@ -232,8 +231,8 @@ current simulator.
      action. Weaker; nobody knows whether it can finish the game.
 2. **The teacher plays the real game**, recorded in the student's format. Variety
    comes from many short runs (the opening chapter with different seeds, parties
-   and choices), not one long playthrough. Their opening-chapter runs took 9–13
-   minutes and $1.46–4.34 each (*third-party*); 100 such runs would be about
+   and choices), not one long playthrough. Opening-chapter runs by Opus have taken
+   9–13 minutes and $1.46–4.34 each (*unverified*); 100 such runs would be about
    $150–450 at those rates (*estimate*).
 3. **Filter and relabel.**
    - Keep clean fights and steps that moved a quest forward.
@@ -277,7 +276,7 @@ the owner decides otherwise.
 
 Last, as fine-tuning: GRPO with group rollouts from the same state, at scale in
 the simulator, and in short in-game episodes. Seeded dice (`ServerRollStreams`,
-*third-party*) make paired in-game comparisons possible. A fight takes minutes, so
+*unverified*) make paired in-game comparisons possible. A fight takes minutes, so
 in-game RL means hundreds of episodes, not millions.
 
 ### 6. Knowledge: lookup or weights
@@ -286,8 +285,7 @@ in-game RL means hundreds of episodes, not millions.
 - Try continued pretraining on BG3 text as an experiment: broad knowledge sticks
   well, but rare facts need many repetitions to memorise.
 - **Open:** check the wiki's licence, and Larian's fan-content line "Do not prompt
-  or train generative AI tools using Larian Studios IP" (flagged as unsettled in
-  bg3-agent-harness's launch checklist), before training on game text or
+  or train generative AI tools using Larian Studios IP", before training on game text or
   publishing anything trained on game data.
 
 ### 7. Experiments that measure what the model carries
@@ -309,8 +307,8 @@ coordinates, so it waits on the same freeze decision as option C.
 
 *Estimate, not a measurement.* Combat and dialogue may work at 1.5–4B with good
 data; the full game with navigation and memory more like 7–14B. The size ladder
-answers it. Opus's mistakes in bg3-agent-harness (unused bonus actions, hoarded
-Revivify scrolls, the back line falling first) were zero-shot habits, which training
+answers it. Opus's recorded mistakes (unused bonus actions, hoarded Revivify
+scrolls, the back line falling first) were zero-shot habits, which training
 fixes; they don't bound a trained specialist.
 
 ## Compute and hosting
@@ -408,7 +406,8 @@ New files need an inventory row in [ARCHITECTURE.md](ARCHITECTURE.md).
    constrained decoding. Model backends: local (Ollama, MLX or llama.cpp), any
    OpenAI-compatible endpoint, and a frontier API.
 5. **Put the simulator behind the combat tools and a fake game behind the rest,**
-   following bg3-agent-harness's layered fake. Render simulator states through the
+   using a layered fake (a scripted game, then recorded traffic, then "unknown
+   op"). Render simulator states through the
    schema, randomising fields the simulator doesn't model, so the student sees
    game-shaped input from day one.
 6. **Rehearse teacher–student in the simulator:**
@@ -442,7 +441,7 @@ New files need an inventory row in [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Open questions
 
 1. **Platform:** Windows with Norbyte's Script Extender (proposed), or Linux
-   dual-boot with bg3le, bg3-agent-harness's reference platform?
+   dual-boot with the game's native Linux build and bg3le?
 2. **Execution route:** script calls with the flags removed, UI input, or both.
 3. **Teacher:** a frontier API (check its terms on training with outputs) or a
    large open model.
@@ -462,8 +461,8 @@ New files need an inventory row in [ARCHITECTURE.md](ARCHITECTURE.md).
   are only as good as the simulator's match to BG3.
 - **Live access is scarce.** Mitigated by the offline fake, recorded traffic, the
   engine-guess ledger and mid-fight saves.
-- **Harness bugs become model mistakes.** bg3-agent-harness's reach formula was
-  off by 0.5 m and its agent kept failing to close in (*third-party*). Every
+- **Harness bugs become model mistakes.** A reach formula off by 0.5 m kept an
+  agent from closing in (*unverified*). Every
   perception fact needs a live check.
 - **Interface text drifts toward one model's failures.** Freeze the observation
   and action text between SFT and RL, and log every change made to fix a student
@@ -479,9 +478,8 @@ Reviewers get this document and the repository. Check:
    simulator freeze), RESULTS.md (planner numbers) and BG3_INTEGRATION.md (the
    execution decision). Flag every place this plan would change a recorded
    decision without saying so.
-2. **Every number:** the repo's own numbers against RESULTS.md; third-party
-   numbers against [BG3_HARNESS_LESSONS.md](BG3_HARNESS_LESSONS.md) and its
-   sources; estimates for arithmetic errors.
+2. **Every number:** the repo's own numbers against RESULTS.md; unverified
+   numbers against [BG3_HARNESS_LESSONS.md](BG3_HARNESS_LESSONS.md); estimates for arithmetic errors.
 3. **Feasibility on the hardware stated,** especially the memory claims.
 4. **Whether any proposed harness feature filters, ranks, recommends or automates
    a choice,** which decision 1 forbids.
