@@ -1,10 +1,10 @@
 # Gate 1 plan: decision grader and tiny pretraining
 
 **Temporary working plan, 2026-12-23, revised after the PR #20 review. Delete this
-file (and its branch) once both parts below have landed or been archived.** It
-expands Gate 1 items 1–2 of the
-[small-model plan](https://github.com/vrk210/BaldurRL/blob/docs/small-model-plan/docs/SMALL_MODEL_PLAN.md#gate-1-the-simulator-ml-loop-on-the-mac)
-(PR #19). Labels as there: **Decided** was confirmed by the owner (all four owner
+file once both parts below have landed or been archived.** It expands Gate 1
+items 1–2 of the
+[small-model plan](SMALL_MODEL_PLAN.md#gate-1-the-simulator-ml-loop-on-the-mac).
+Labels as there: **Decided** was confirmed by the owner (all four owner
 decisions, 2026-12-23); **Estimate** is arithmetic or judgment, not a
 measurement.
 
@@ -16,8 +16,8 @@ disagree, they win, and you stop and ask.
 
 Order of work:
 
-1. **Seeds PR:** the reservations below, alone, in `evaluation/seeds.py`.
-2. **Grader PR** (part 1): outcome work, merges to `main` after the owner's
+1. **Seeds PR** (#21): the reservations below, alone, in `evaluation/seeds.py`.
+2. **Grader PR** (#27, part 1): outcome work, merges to `main` after the owner's
    review.
 3. **Tiny pretraining pilot** (part 2): exploration on `explore/tiny-pretraining`;
    its code doesn't merge.
@@ -88,12 +88,15 @@ exact M3 search is unpiloted), so M3 appears only in the corpus. 246000–249999
 
 ### What exists
 
-- **Exact M2 values:** `ExpectimaxAgent("m2", depth=None, always_search=True)`
-  ([agents/expectimax_agent.py](../agents/expectimax_agent.py)). After each
-  `choose_action`, `last_diagnostics.q_values` holds `(action, value)` for every
-  legal action (forced decisions too, with `always_search=True`) and
-  `last_diagnostics.depth_used` the depth actually searched. Values are win
-  probabilities (terminal win 1, loss 0), so gaps are in win-probability units.
+- **Exact M2 values:** `ExpectimaxAgent("m2", depth=None)`
+  ([agents/expectimax_agent.py](../agents/expectimax_agent.py)).
+  `action_values(state)` returns `(action, value)` for every legal action of
+  any state, forced decisions included, with search stats whose `depth_used` is
+  the depth actually searched; build the state with
+  `agent.model_for(observation).state_from_observation(observation)`. Values
+  are win probabilities (terminal win 1, loss 0), so gaps are in
+  win-probability units. It is exact but slow: 2,186 s on one M2 encounter
+  (#27), which is why the grader uses a value-iteration table instead.
   Ties within 1e-12 go to the lowest action index. It agrees with the independent
   oracle ([tests/test_expectimax_agent.py](../tests/test_expectimax_agent.py)
   against [tests/m2_oracle.py](../tests/m2_oracle.py)).
@@ -124,17 +127,17 @@ exact M3 search is unpiloted), so M3 appears only in the corpus. 246000–249999
   | Stage heuristic | 9000–9399 | 0.0561 |
   | PPO 1M seed 2 (`final_model.zip`) | 9000–9399 | 0.0162 |
   | PPO 1M seed 0 (`final_model.zip`) | 9000–9399 | 0.0255 |
-  | Stage heuristic | 9000–10000 | 0.0594 |
-  | Expectimax depth 1, M2 V0 leaf | 9000–10000 | 0.0193 |
-  | Expectimax depth 1, race leaf (scale 2.7834, bias −0.0003) | 9000–10000 | 0.0948 |
+  | Stage heuristic | 9000–9999, 9667 twice | 0.0594 |
+  | Expectimax depth 1, M2 V0 leaf | 9000–9999, 9667 twice | 0.0193 |
+  | Expectimax depth 1, race leaf (scale 2.7834, bias −0.0003) | 9000–9999, 9667 twice | 0.0948 |
   | Expectimax depth 1, M2 V1 leaf | 9000–9399 | 0.0130 |
   | Expectimax depth 2, M2 V1 leaf | 9000–9399 | 0.0040 |
 
-  HISTORY's H10 says "9000–9999, n=1,000", but the run covered 1,001 seeds,
-  9000–10000 (chunks of 334, 334 and 333). Seed 10000 falls in the registry's
-  10000–14999 M4 final-test entry, which is USED, not frozen, so the CLI accepts
-  it. H10's planners played with default settings: no node budget,
-  `always_search` off.
+  HISTORY's H10 says "9000–9999, n=1,000", but its chunk files hold 1,001
+  rows: 9000–9333, 9334–9667 and 9667–9999, so seed 9667 was graded twice and
+  10000 never (found in #27). Those rows match only on that seed list; without
+  the duplicate, regret moves by at most 0.00014. H10's planners played with
+  default settings: no node budget.
 
 ### Outcome
 
@@ -142,10 +145,12 @@ exact M3 search is unpiloted), so M3 appears only in the corpus. 246000–249999
 
 - **What is true afterwards:** `python -m evaluation.decision_regret` grades a
   policy decision by decision on its own trajectories.
-  - M2: exact values, reported as regret.
-  - M4: the reference is depth 2, 10,000-node budget, V1 leaf,
-    `always_search=True`, with its value cache cleared before every graded
-    decision so each value is a function of the state alone. Reported as a
+  - M2: exact values from value iteration over the encounter's whole state
+    space (1.8 s per encounter against 2,186 s for unbounded expectimax; the
+    owner agreed to the switch in #27), reported as regret.
+  - M4: the reference is depth 2, 10,000-node budget, V1 leaf, searched at
+    every decision including forced ones, with its value cache cleared before
+    every graded decision so each value is a function of the state alone. Reported as a
     planner-estimated gap, not regret, with the depth used at every decision.
 - **Why it matters:** every Gate 1 comparison (the Qwen arms, SFT, GRPO, grading
   the teacher) needs a finer measure than wins over a few dozen fights. On M2 the
@@ -230,7 +235,7 @@ exact M3 search is unpiloted), so M3 appears only in the corpus. 246000–249999
 
 ### Cost
 
-*Estimate.* M2 exact search per decision is unmeasured. M4 cold-cache search is
+*Estimate.* M2 grading takes about 2 s per encounter (measured in #27). M4 cold-cache search is
 slower than H10's warm 299 ms, so 1,000 M4 episodes at about 15 decisions each
 take at least 75 CPU-minutes; the step 3 pilot sets the real figure.
 
@@ -284,7 +289,8 @@ to M4 without M4 labels.
   - M4 labels: depth 2 with V1 (the grader's reference configuration) on
     292000–295999, **excluding every encounter with an enemy at AC 18**. M4 AC is
     sampled from 12–18, so about (6/7)³ ≈ 63% of encounters survive (*Estimate*).
-  - M2 labels: the exact planner on 290000–291999.
+  - M2 labels: the grader's exact value-iteration table on 290000–291999 (not
+    unbounded expectimax, which takes over half an hour per encounter).
 - **Sanity checks** at every training stage: the loss falls, and the weights move
   from where the stage started.
 
