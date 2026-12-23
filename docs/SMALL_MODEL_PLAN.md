@@ -393,8 +393,8 @@ the owner decides otherwise.
 
 ### 5. RL
 
-Last, as fine-tuning: GRPO with group rollouts from the same state, at scale in
-the simulator, and in short in-game episodes. Seeded dice (`ServerRollStreams`,
+Last, as fine-tuning: GRPO with group rollouts from the same state and a KL
+penalty anchoring it to the SFT model, at scale in the simulator, and in short in-game episodes. Seeded dice (`ServerRollStreams`,
 *unverified*) make paired in-game comparisons possible. A fight takes minutes, so
 in-game RL means hundreds of episodes, not millions.
 
@@ -557,7 +557,8 @@ teacher and planner labels compared in the simulator.
    question and gives every later experiment a trustworthy measure.
 2. **The training-step experiments:** the tiny scratch transformer against a
    pretrained model of the same architecture, base versus LoRA SFT at 0.5B and
-   1.5B, and a GRPO smoke run (about 50 steps) to measure its cost.
+   1.5B, and a GRPO smoke run (about 50 steps, KL-anchored to the SFT model) to
+   measure its cost.
 3. **Local hosting:** Ollama, MLX-LM or llama.cpp behind an OpenAI-compatible
    server, with the action grammar for constrained decoding.
 4. **Rehearse teacher–student in the simulator:**
