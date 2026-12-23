@@ -202,7 +202,9 @@ the owner hands a task the history entry it rests on.
 - Adding a document is the owner's decision.
 - This file holds only how we work and where things live. Everything else
   goes in its home under *Where things live*.
-- Update documents in the same PR as the code.
+- Update documents in the same PR as the code. A change that touches only
+  Markdown files, such as rules, plans or notes, needs no PR or review: run
+  `python scripts/check_repository.py`, then commit straight to `main`.
 - State each fact and caveat once, in its home, and link to it elsewhere.
 - Describe only the current system; `docs/SMALL_MODEL_PLAN.md` alone describes
   intended behavior.
@@ -277,4 +279,5 @@ analysis gets the correctness review.
   `python -m pytest -q`.
 - **Merging and branches:** the owner merges, or an agent the owner explicitly
   asks to. Agents never force-push. They don't bypass branch rules or push to
-  another agent's branch without the owner's agreement.
+  another agent's branch without the owner's agreement; pushing a
+  Markdown-only change to `main` (see *Documentation*) is agreed.
