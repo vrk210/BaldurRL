@@ -106,9 +106,10 @@ All **decided** by the owner on 2026-12-22 unless marked.
    Mac, then a minimal live probe on the PC, then the full-game harness designed
    from real captures ([Work plan](#work-plan)). The first deliverable is a
    controlled M4 comparison plus one replayable live fight.
-9. **Teacher: a frontier API,** chosen later by a cost analysis on a measured
-   pilot, and only one whose terms allow training on its outputs
-   ([Licensing and terms](#licensing-and-terms)).
+9. **Teacher: a frontier API or a large open-weight model,** chosen later by a
+   cost analysis on a measured pilot. Fine-tuning existing open models on a
+   frontier teacher's outputs is treated as ordinary practice; the providers'
+   clauses are recorded in [Licensing and terms](#licensing-and-terms).
 
 ## How the model plays
 
@@ -160,7 +161,7 @@ recomputation against the UI before it is trusted.
 
 ### Action interface
 
-*Proposed.* Not JSON tool calls: small models handle them badly (Qwen3-1.7B
+*Decided.* Not JSON tool calls: small models handle them badly (Qwen3-1.7B
 described the tools instead of calling them, *unverified*), and JSON wastes
 tokens.
 
@@ -178,7 +179,7 @@ tokens.
 
 ### Tools
 
-*Proposed.* About 20 verbs with arguments. A frontier model copes with dozens of
+*Decided.* About 20 verbs with arguments. A frontier model copes with dozens of
 specialised tools; a small model learns a few verbs more easily.
 
 | Group | Tools |
@@ -195,7 +196,7 @@ it does for a player, but no computed routes.
 
 ### Action results
 
-*Proposed.* Every game action returns a result record. It extends
+*Decided.* Every game action returns a result record. It extends
 `CommandAcknowledgement` ([integration/commands.py](../integration/commands.py)),
 which today carries a status (accepted, rejected, resolved, failed, uncertain) and
 a free-text reason, with:
@@ -251,7 +252,7 @@ rate.
 
 ### Records
 
-*Proposed.* One trajectory format for teacher, student and planner:
+*Decided.* One trajectory format for teacher, student and planner:
 
 - each step's rendered observation, action and result;
 - the raw snapshot and events (so rendering can change later);
@@ -334,10 +335,9 @@ current simulator.
      few Nautiloid escapes), log tokens in and out, cache hits and dollars, and
      compare cost per good decision, not price per token. Thinking tokens are
      billed as output and are likely the largest cost, so the effort setting is
-     part of the comparison. Its terms must allow training on its outputs
-     ([Licensing and terms](#licensing-and-terms)).
-   - **Large open model on Modal (70B and up):** the fallback if no frontier
-     provider's terms allow it. It exposes its full probability over answers, so a
+     part of the comparison.
+   - **Large open model on Modal (70B and up):** equally eligible (decision 9),
+     and the drop-in replacement if a provider objects. It exposes its full probability over answers, so a
      student from the same model family can learn the whole distribution (logit
      distillation), not only the chosen action. With candidate scoring that is one
      distribution per decision; with the multi-token action language it is a
@@ -532,7 +532,7 @@ advice, and nobody has been asked.
 | Wizards of the Coast Fan Content Policy (2017), incorporated by the BG3 terms | Fan content must be free; sponsorships, ads and donations are allowed; no paywalls | Anything published stays free. |
 | BG3 EULA | Not read yet | Read it (it ships with the game) before running the extender at scale or publishing anything; look for clauses on third-party software and automation. |
 | bg3.wiki | Text since 20 July 2024 is dual-licensed CC BY-SA 4.0 and CC BY-NC-SA 4.0; older text is CC BY-NC-SA 4.0 only; material owned by Larian or Wizards of the Coast is excluded; nothing on scraping or AI training | Lookup at play time is fine. A published dataset of wiki text carries attribution and the share-alike licence, and the NC text rules out commercial use. Whether weights trained on it are adapted material is unsettled. |
-| Frontier API terms | Anthropic's Commercial Terms (D.4): no using the Services "to build a competing product or service, including to train competing AI models". OpenAI's Terms of Use: no using Output "to develop models that compete with OpenAI". Gemini API terms: no using the Services "to develop models that compete with the Services". All three give the customer the outputs | Whether a small BG3-playing model competes is the provider's reading, not ours. Get the chosen provider's written agreement before training on its outputs, or take labels from an open model. |
+| Frontier API terms | Anthropic's Commercial Terms (D.4): no using the Services "to build a competing product or service, including to train competing AI models". OpenAI's Terms of Use: no using Output "to develop models that compete with OpenAI". Gemini API terms: no using the Services "to develop models that compete with the Services". All three give the customer the outputs | The owner treats fine-tuning existing open models on teacher outputs as ordinary practice, so a frontier teacher is allowed (decision 9). Revisit if a provider objects; an open-weight teacher replaces it. |
 | Open-weight models | Qwen2.5 0.5B, 1.5B and 7B Instruct: Apache 2.0. Qwen2.5 3B: Qwen's research licence | Read the licence of every model on the size ladder before publishing weights. |
 
 *Proposed working rule:* play, record and train privately. Publish no weights or
@@ -613,8 +613,8 @@ and the engine-guess ledger updated from what the session showed.
 1. **Execution route:** script calls with the flags removed, UI input, or both.
    The sequence and evidence criteria are decided
    ([How orders reach the game](#how-orders-reach-the-game)).
-2. **Which frontier teacher:** decided by the cost pilot, among providers whose
-   terms allow training on outputs (decision 9).
+2. **Which teacher:** frontier or open-weight, decided by the cost pilot
+   (decision 9).
 3. **Simulator freeze:** extend the simulator for option C and the geometry
    experiment before real captures, or wait for them as the freeze says (the
    default under the gated sequence)?
@@ -624,8 +624,7 @@ and the engine-guess ledger updated from what the session showed.
    success criteria fixed in advance; planner-assisted and teacher-assisted runs
    are reported separately. Open: the values.
 5. **Licensing:** what the BG3 EULA says, whether trained weights or datasets count
-   as fan content, and the teacher provider's agreement
-   ([Licensing and terms](#licensing-and-terms)).
+   as fan content ([Licensing and terms](#licensing-and-terms)).
 
 ## Risks
 
@@ -641,9 +640,10 @@ and the engine-guess ledger updated from what the session showed.
   failure.
 - **Long-horizon play may need a larger model than hoped.** The size ladder
   measures it.
-- **Terms read differently from how we read them.** Larian or a provider may count
-  a trained model as covered where we don't. Mitigated by keeping weights and
-  data private until cleared.
+- **Terms read differently from how we read them.** Larian may count a trained
+  model as fan content, or a provider may object to training on its outputs.
+  Mitigated by keeping weights and data private until cleared, and by an
+  open-weight teacher as a drop-in replacement.
 
 ## How to review
 
