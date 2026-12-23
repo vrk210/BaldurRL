@@ -9,10 +9,8 @@ release `.pak`.
 
 ## Layout and installation
 
-The mod uses [Norbyte's loader conventions](https://github.com/Norbyte/bg3se/blob/main/Docs/API.md#bootstrap-scripts)
-and [LaughingLeader's community setup example](https://github.com/LaughingLeader/BG3ModdingTools/wiki/Script-Extender-Lua-Setup).
-Metadata follows the community [bg3modmeta snippet](https://github.com/LaughingLeader/BG3ModdingTools/blob/master/.vscode/BaldursGate3.code-snippets),
-with no gameplay dependencies or story scripts. The UUID below identifies this
+The mod uses [Norbyte's loader conventions](https://github.com/Norbyte/bg3se/blob/main/Docs/API.md#bootstrap-scripts).
+Its metadata declares no gameplay dependencies or story scripts. The UUID below identifies this
 mod, not a BG3 resource or spell.
 
 ```text
@@ -71,9 +69,8 @@ The complete developer environment is documented in the root README.
    Get-Help describes script options.
 
    **Fallback, unverified:** if packaging fails, copy `bg3/h0/Mods/BaldurRL_H0`
-   to `<BG3>/Data/Mods/BaldurRL_H0` as loose files, a layout the
-   [community setup example](https://github.com/LaughingLeader/BG3ModdingTools/wiki/Script-Extender-Lua-Setup)
-   supports. The module must still be activated in the load order. Use the
+   to `<BG3>/Data/Mods/BaldurRL_H0` as loose files. The module must still be
+   activated in the load order. Use the
    package or the loose copy, never both. Prefer the package: it is what
    `package-h0.ps1` builds and records in its manifest.
 4. Load the save and confirm the server bootstrap, listener output and
