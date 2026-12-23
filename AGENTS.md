@@ -268,18 +268,10 @@ analysis gets the correctness review.
     weakens it. One line on what review found and what was fixed or declined.
   - **Not done:** what remains, what didn't work, and what needs the owner.
 
-  If the four parts run past about 200 words, move detail into a collapsed
-  `<details>` block at the end. Exact commands, tables and raw numbers always
-  go there, so they can be rerun; a `Behavior: preserve` line stays at the top.
-  For example:
-
-  > **Outcome:** decisions in the small practice fight (one fighter against two
-  > enemies) are graded against an exact table of win chances. Searching every
-  > dice roll instead took 36 minutes on one fight; the table takes 2 seconds.
-  >
-  > **Evidence:** we regraded eight policies that earlier experiments had
-  > scored and got the same results to six decimal places, offline on the
-  > simulator.
+  Keep each part to a few sentences or bullets. Exact commands, tables and
+  raw numbers go in a collapsed `<details>` block at the end, so they can be
+  rerun; a `Behavior: preserve` line stays at the top.
+  [PR #27](https://github.com/vrk210/BaldurRL/pull/27) is the template.
 - **Checks:** before opening it, run what CI runs:
   `python scripts/check_repository.py`, `python -m ruff check .` and
   `python -m pytest -q`.
