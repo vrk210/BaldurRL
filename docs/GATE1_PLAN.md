@@ -1,193 +1,371 @@
 # Gate 1 plan: decision grader and tiny pretraining
 
-**Temporary working plan, 2026-12-23. Delete this file (and its branch) once both
-pieces below have landed or been archived.** It expands Gate 1 items 1–2 of the
+**Temporary working plan, 2026-12-23, revised after the PR #20 review. Delete this
+file (and its branch) once both parts below have landed or been archived.** It
+expands Gate 1 items 1–2 of the
 [small-model plan](https://github.com/vrk210/BaldurRL/blob/docs/small-model-plan/docs/SMALL_MODEL_PLAN.md#gate-1-the-simulator-ml-loop-on-the-mac)
 (PR #19). Labels as there: **Proposed** needs the owner's confirmation;
 **Estimate** is arithmetic or judgment, not a measurement.
 
-Two pieces, in order:
+## For the implementing agent
 
-1. **The decision grader**: outcome work, merges to `main`.
-2. **Tiny pretraining**: exploration on `explore/tiny-pretraining`; its code
-   doesn't merge, and it uses the grader.
+Read [AGENTS.md](../AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) first. This
+plan is written to be implemented as it stands; where it and those files
+disagree, they win, and you stop and ask.
 
-Both run on the Mac with what's installed (torch with MPS, gymnasium,
-sb3_contrib); neither needs a model download.
+Order of work:
+
+1. **Seeds PR:** the reservations below, alone, in `evaluation/seeds.py`.
+2. **Grader PR** (part 1): outcome work, merges to `main` after the owner's
+   review.
+3. **Tiny pretraining pilot** (part 2): exploration on `explore/tiny-pretraining`;
+   its code doesn't merge.
+4. **Fixed-state grading PR** (part 1, second PR): may run alongside step 3.
+
+Ground rules that apply here:
+
+- Don't write outcome code until the owner has confirmed the outcome, and don't
+  touch an encounter seed until its range is reserved
+  ([Owner decisions](#owner-decisions-needed)).
+- New files need an inventory row in ARCHITECTURE.md; the owner approves its
+  status.
+- Run `python scripts/check_repository.py` before every push. Never force-push;
+  the owner merges.
+- Every number in a PR body says whether it was measured or estimated.
+
+Local artifacts the checks need. None is in git (`runs/` is ignored); verify the
+hash before use:
+
+| Artifact | Path on the owner's Mac | sha256 | Used by |
+|---|---|---|---|
+| V1 leaf (H10's final M4 leaf) | `~/BaldurRL-archive/planning-scale/runs/value/v1_outcome.npz`; an identical copy is in `planning-search/` | `822bdf0171c5cc2b86d1f41195fdf50b85518e30bc9aa385e041360198c51f2a` | M4 reference planner, M4 labels |
+| PPO 1M seed 2 (M2) | `~/PycharmProjects/BaldurRL/runs/m2_ppo_1m_s2/final_model.zip` | `5f6904839fef3f689bbdc1964dd052813b255080e3140ce32fa0c7ac7ecce09a` | Grader check 1 |
+| PPO 1M seed 0 (M2) | `~/PycharmProjects/BaldurRL/runs/m2_ppo_1m_s0/final_model.zip` | `eaf2acfeb65ce5f08dd5b49649df65ba05cb819ff50d7171773ba54ea6ec6f9b` | Grader check 1 |
+| M2 V0 leaf | `~/BaldurRL-archive/planning-search/runs/value_m2/v0.npz` | `a792c38734a455349f5794cd0cf596fb4e3f0189b99d7861b4d2f95531c043d9` | Grader check 1 |
+| M2 V1 leaf | `~/BaldurRL-archive/planning-search/runs/value_m2/v1_outcome.npz` | `6baf48f098329dc29adc2d9a362af53533f80200651b78dbf9dc86029d558243` | Grader check 1 |
+| H6 regret script and results | `~/PycharmProjects/BaldurRL/runs/m2_exact_optimum_9000_13999/` (`m2_regret.py`, `m2_dp.py`, `regret.json`) | — | Definition and reference numbers for check 1 |
+| H10 M2 planner-regret script and results | `~/BaldurRL-archive/planning-search/runs/m2_validation/` (`m2_planner_regret.py`, `run_regret*.sh`, `regret_*_summary.json`) | — | Reference numbers for check 1 |
 
 ## Owner decisions needed
 
-1. Confirm the grader's outcome (below).
-2. Confirm the seed reservations (below). Under AGENTS.md they go in first, as a
-   seeds-only PR that skips review.
-3. Confirm the pretraining hypothesis and its decision rule before it runs.
-4. Fixed-state grading (step 4 of the grader) in the first grader PR, or a second
-   one? *Proposed:* a second PR, so the first is small.
+1. Confirm the grader's outcome ([part 1](#outcome)).
+2. Confirm the seed reservations (below).
+3. Where V1 lives. *Proposed:* commit the 88 KB file as
+   `evaluation/leaves/v1_outcome.npz`, with its sha256 checked by a test, so any
+   checkout can run the M4 grader. It would be the first binary in the
+   repository; the alternative is a GitHub release asset plus the hash.
+4. Confirm the pretraining hypothesis, primary outcome and decision rule
+   ([part 2](#decision-rule-written-before-running)) before anything in part 2
+   runs.
+
+Settled in review: fixed-state grading is a second PR; Qwen base versus LoRA SFT
+follows the tiny pilot rather than a full tiny sweep.
 
 ## Seed reservations
 
-*Proposed*, all in the free gap 240000–299999 (`python -m evaluation.seeds`):
+*Proposed*, all in the free gap 240000–299999 (`python -m evaluation.seeds`).
+Ranges are inclusive here; `SeedRange` takes half-open `[start, end)`.
 
 | Range | Status | Use |
 |---|---|---|
-| 240000–240999 | reserved | Grader development and method checks, M2 and M4 |
-| 241000–241999 | reserved | Fixed decision-state sets for Gate 1, M2 and M4 |
-| 242000–243999 | reserved | Gate 1 selection: checkpoints and configurations, by paired outcomes |
-| 244000–245999 | frozen | Gate 1 final test: each Gate 1 comparison uses it once |
-| 250000–289999 | reserved | Tiny pretraining: pretraining corpus |
-| 290000–294999 | reserved | Tiny pretraining: fine-tuning labels |
+| 240000–240999 | reserved | Grader development, method checks and timing pilots, M2 and M4 |
+| 241000–241999 | reserved | Fixed decision-state sets, M2 and M4 (second grader PR) |
+| 242000–243999 | reserved | Gate 1 selection, M4: label budget and checkpoint choices |
+| 244000–245999 | frozen | Gate 1 final test, M4; each Gate 1 comparison uses it once |
+| 250000–259999 | reserved | Pretraining corpus, M2 |
+| 260000–269999 | reserved | Pretraining corpus, M3 |
+| 270000–279999 | reserved | Pretraining corpus, M4 |
+| 290000–291999 | reserved | Fine-tuning labels, M2 (exact planner) |
+| 292000–295999 | reserved | Fine-tuning labels, M4 (depth-2 planner with V1), before the AC filter |
+
+M3 gets no label range: there is no M3 reference planner (no M3 value leaf, and
+exact M3 search is unpiloted), so M3 appears only in the corpus. 246000–249999,
+280000–289999 and 296000–299999 stay free.
 
 ## 1. The decision grader
 
 ### What exists
 
-- Paired win rates: [evaluation/paired.py](../evaluation/paired.py) and
-  per-seed runs in [evaluation/planning_eval.py](../evaluation/planning_eval.py).
-- Exact M2 action values: `ExpectimaxAgent("m2", depth=None, always_search=True)`
-  ([agents/expectimax_agent.py](../agents/expectimax_agent.py)); after each
-  `choose_action`, `last_diagnostics` holds every legal action's value. It
-  already agrees with the independent oracle
-  ([tests/test_expectimax_agent.py](../tests/test_expectimax_agent.py) against
-  [tests/m2_oracle.py](../tests/m2_oracle.py)).
-- Prior art: history entries H6 and H10 measured M2 regret per episode with a
-  throwaway script (`runs/m2_exact_optimum_9000_13999/m2_regret.py`, scored
-  against H6's DP solver). It never reached the repository.
-- The M4 planner's best leaf, V1, survives only in the archive:
-  `~/BaldurRL-archive/planning-scale/runs/value/v1_outcome.npz`, a copy of H10's
-  final leaf. Do not delete it in the disk cleanup.
+- **Exact M2 values:** `ExpectimaxAgent("m2", depth=None, always_search=True)`
+  ([agents/expectimax_agent.py](../agents/expectimax_agent.py)). After each
+  `choose_action`, `last_diagnostics.q_values` holds `(action, value)` for every
+  legal action (forced decisions too, with `always_search=True`) and
+  `last_diagnostics.depth_used` the depth actually searched. Values are win
+  probabilities (terminal win 1, loss 0), so gaps are in win-probability units.
+  Ties within 1e-12 go to the lowest action index. It agrees with the independent
+  oracle ([tests/test_expectimax_agent.py](../tests/test_expectimax_agent.py)
+  against [tests/m2_oracle.py](../tests/m2_oracle.py)).
+- **The node budget depends on cache state.** The agent's value cache persists
+  within a controlled turn and is cleared at turn and encounter boundaries. In
+  `_search`, `expand` returns early for keys already in the cache, before the
+  budget check, so cached nodes don't count toward `node_budget`. The same
+  planner can therefore complete depth 2 with a warm cache and fall back to
+  depth 1 from a cold one (depth 1 is never budgeted). H10's 299 ms per planned
+  decision was measured warm; its worst decision took about 4.6 s.
+- **Policies and leaves:** `make_policy` and `make_leaf` in
+  [evaluation/planning_eval.py](../evaluation/planning_eval.py) (heuristic,
+  threat, ppo, expectimax). `run_chunk` already records `depth_counts` for
+  planned (multi-choice) decisions. `RandomAgent(seed=...)` is in
+  [agents/random_agent.py](../agents/random_agent.py) but not in `make_policy`.
+- **Pairing:** `paired_comparison(first, second)` in
+  [evaluation/paired.py](../evaluation/paired.py) takes per-seed values and works
+  for summed gaps as well as wins.
+- **Prior art:** H6's `m2_regret.py` and H10's `m2_planner_regret.py` (see the
+  artifact table) use the definition to keep: for each decision on the policy's
+  own played trajectory, gap = max over legal actions of Q*(s, a) − Q*(s, chosen);
+  per-episode regret = the sum of the gaps; a mistake is a gap above 1e-6;
+  mistakes are keyed `CHOSEN->BEST`. Their recorded results, per episode (read
+  2026-12-23 from the result files):
+
+  | Policy | Seeds | Regret |
+  |---|---|---|
+  | Stage heuristic | 9000–9399 | 0.0561 |
+  | PPO 1M seed 2 (`final_model.zip`) | 9000–9399 | 0.0162 |
+  | PPO 1M seed 0 (`final_model.zip`) | 9000–9399 | 0.0255 |
+  | Stage heuristic | 9000–10000 | 0.0594 |
+  | Expectimax depth 1, M2 V0 leaf | 9000–10000 | 0.0193 |
+  | Expectimax depth 1, race leaf (scale 2.7834, bias −0.0003) | 9000–10000 | 0.0948 |
+  | Expectimax depth 1, M2 V1 leaf | 9000–9399 | 0.0130 |
+  | Expectimax depth 2, M2 V1 leaf | 9000–9399 | 0.0040 |
+
+  HISTORY's H10 says "9000–9999, n=1,000", but the run covered 1,001 seeds,
+  9000–10000 (chunks of 334, 334 and 333). Seed 10000 falls in the registry's
+  10000–14999 M4 final-test entry, which is USED, not frozen, so the CLI accepts
+  it. H10's planners played with default settings: no node budget,
+  `always_search` off.
 
 ### Outcome
 
 *Proposed:*
 
-- **What is true afterwards:** one command grades a policy decision by decision.
-  For each decision on the policy's own trajectories it records the gap between
-  the best legal action's value and the chosen action's value. M2 uses exact
-  values. M4 uses the depth-2 planner with the V1 leaf, reported as a
-  planner-estimated gap, not regret. Output: per-seed rows (summed gap, decision
-  count, mistakes, win) for pairing, a breakdown by action, and the costliest
-  mistakes (as in `m2_regret.py`: "ATTACK_1 → CLEAVE").
+- **What is true afterwards:** `python -m evaluation.decision_regret` grades a
+  policy decision by decision on its own trajectories.
+  - M2: exact values, reported as regret.
+  - M4: the reference is depth 2, 10,000-node budget, V1 leaf,
+    `always_search=True`, with its value cache cleared before every graded
+    decision so each value is a function of the state alone. Reported as a
+    planner-estimated gap, not regret, with the depth used at every decision.
 - **Why it matters:** every Gate 1 comparison (the Qwen arms, SFT, GRPO, grading
-  the teacher) needs a finer measure than wins over 24 fights. On M2 the summed
-  exact gap along a policy's trajectory is an unbiased estimate of its
+  the teacher) needs a finer measure than wins over a few dozen fights. On M2 the
+  summed exact gap along a policy's trajectory is an unbiased estimate of its
   per-episode regret (the performance-difference lemma), so far fewer episodes
   separate two policies.
 - **How we will know:**
-  1. It reproduces the recorded M2 numbers on the same (already used) seeds:
-     heuristic 0.0594 per episode on 9000–9999 (H10) and 0.0561 on 9000–9399
-     (H6), and PPO 1M seed 2 0.0162 on 9000–9399 (H6). The policies are
-     deterministic, so the match should be exact to float precision.
-  2. The exact planner grades itself at zero gap on M2; the depth-2 planner
-     grades itself at zero on M4.
-  3. On M4 the ranking by gap matches the recorded ranking by win rate: threat-aware
-     ahead of the stage heuristic, both ahead of random.
-  4. A policy compared with itself through `evaluation/paired.py` shows no
-     difference.
-- **What the code looks like:** one module, `evaluation/decision_regret.py`, with
-  a CLI in the style of `planning_eval.py` (seeds split into chunks, workers,
-  JSON out to `runs/`), reusing `make_policy` and `make_leaf`. One test against
-  the independent oracle: on a few M2 seeds, the heuristic's gaps computed from
-  `m2_oracle.solve`'s Q equal the grader's. An inventory row in ARCHITECTURE.md.
-  No RESULTS.md entry until a decision rests on it.
+  1. **M2 reproduces the recorded numbers:** every row of the prior-art table, on
+     the same seeds, with each policy configured as it was then. Policies are
+     deterministic and seeds fix the dice, so trajectories are identical: each
+     number must match to its recorded four decimals, and the per-action mistake
+     counts must equal those in the result files.
+  2. **Oracle agreement** (the committed test): on three M2 seeds, the
+     heuristic's per-decision gaps from the grader equal those computed from
+     `tests/m2_oracle.py` to 1e-12.
+  3. **M4 validity:** at every decision every legal action has a value; two runs
+     give identical gaps, values and depths; the reference planner, playing in the same
+     cold-cache regime, grades itself at zero (every gap within 1e-12) on
+     240000–240099.
+  4. **Recorded as findings, not pass or fail:** the gap ranking of random, the
+     stage heuristic and threat-aware against their win rates (they can disagree
+     because V1 is learned); and the warm planner as it normally plays, graded by
+     the cold reference: how often the depth used differs, and the gaps at those
+     decisions.
+  5. **Identity:** a policy's per-seed results compared with themselves through
+     `paired_comparison` give exactly zero.
+- **What the code looks like:**
+  - One module, `evaluation/decision_regret.py`, with a CLI in the style of
+    `planning_eval.py`: `--stage --policy --model --leaf --depth --node-budget
+    --agent-seed --seed-start --episodes --workers --out --final-test`, seeds in
+    contiguous chunks, frozen ranges refused through `require_not_frozen`.
+  - `random` added to `make_policy` (taking the agent seed), so both CLIs build
+    every policy the same way.
+  - The reference is built once per worker and its value cache and turn state
+    reset before each graded decision. Check on a sample that this gives exactly
+    the values of a newly constructed agent; if it doesn't, construct one per
+    decision.
+  - JSON output:
+    - the configuration: stage, policy, reference spec, leaf path and sha256,
+      node budget, git commit;
+    - per-seed rows: seed, won, decisions, multi-choice decisions, summed gap,
+      mistakes, depth counts;
+    - a per-action breakdown and the costliest mistakes (`CHOSEN->BEST` with
+      summed gap);
+    - forced and multi-choice decisions reported separately (a forced gap is zero
+      by construction).
+  - One test file, `tests/test_decision_regret.py`, for check 2, plus the V1 hash
+    test if decision 3 commits the file.
+  - Inventory rows in ARCHITECTURE.md for the new module and test; no RESULTS.md
+    entry until a decision rests on it.
 
 ### Steps
 
 1. Reserve the seeds (separate PR).
-2. Write the grader: play the graded policy; at each decision, run a reference
-   `ExpectimaxAgent` on the same observation and mask, read the action values
-   from `last_diagnostics`, record the gap. **Pitfall:** the reference agent's
-   per-turn cache follows its own choices, not the graded policy's, so it must be
-   rebuilt (or its turn state reset) for every graded decision. Check a sample
-   against a fresh agent per decision.
-3. Run checks 1–4, pilot timing on 10 seeds per stage, then the PR.
-4. *Proposed second PR:* fixed-state grading. Store observations and masks
-   reached by a reference mix of policies on 241000–241999 once; grade any
-   policy on exactly those states. Needed for LLM policies and the teacher pilot,
-   where playing whole episodes costs time or money. It measures decision
-   quality on shared states, not per-episode regret.
+2. Write the grader and its test.
+3. Run checks 1–5. Pilot timing on 240000–240009 per stage, cold-cache, recording
+   seconds per decision and depth used; put the measurements in the PR body.
+4. Open the PR; the owner merges.
+
+### Second PR: fixed-state grading
+
+- **Purpose:** grade any checkpoint on identical states without playing
+  episodes. LLM checkpoints and the teacher pilot need this, since their
+  episodes cost time or money.
+- **Build once:** play a reference mix (random, the stage heuristic,
+  threat-aware on M4, and the reference planner, equal episode shares) on
+  241000–241999 for M2 and M4. At every decision store the stage, encounter seed,
+  step index, the policy that reached it, the observation, the mask, every legal
+  action's reference value, the depth used and whether it was forced. Store the
+  reference configuration with the set (stage, depth, node budget, leaf sha256,
+  commit). The set lives under `runs/` with its hash recorded; loading it must not
+  need the planner.
+- **Grade:** the policy chooses at each stored observation and mask; gap = best
+  value − value of the chosen action. Report the mean gap and mistake rate over
+  multi-choice states, a per-action breakdown, and forced states separately.
+  Re-grading a checkpoint is a lookup: no planner calls after the set is built.
+- **Caveat:** this measures decision quality on shared states, not per-episode
+  regret; the reference mix decides which states count.
 
 ### Cost
 
-*Estimate.* M2 exact search per decision is unmeasured (the pilot sets it). M4
-depth 2 with V1 took about 299 ms per decision in H10; 1,000 episodes at about
-15 decisions each is about 75 CPU-minutes, about 15 minutes on 5 workers.
+*Estimate.* M2 exact search per decision is unmeasured. M4 cold-cache search is
+slower than H10's warm 299 ms, so 1,000 M4 episodes at about 15 decisions each
+take at least 75 CPU-minutes; the step 3 pilot sets the real figure.
 
 ## 2. Tiny pretraining (exploration)
 
 ### Hypothesis
 
-Next-token pretraining on simulator combat text lets a tiny transformer learn
-M2/M4 action choice from fewer labels, and transfer better to encounters outside
-its fine-tuning data, than the same architecture trained from random weights.
+Next-token pretraining on simulator play traces (M2, M3 and M4 combat text) lets
+a tiny transformer learn M4 action choice from fewer planner labels than the
+same architecture trained from random weights.
+
+Secondary questions: whether a gain survives when the chosen actions are masked
+out of the pretraining loss (learning the dynamics versus imitating the corpus
+policies), and how far the model transfers to enemy stats outside its labels and
+to M4 without M4 labels.
 
 ### Design
 
 *Proposed.*
 
-- **Renderer:** a deterministic text line per decision (the active ally,
-  allies, enemies with HP/AC/attack/damage, resources, legal actions, the action
-  taken), followed by an outcome line (hit or miss, roll, damage, new HP).
-  Character-level tokens (about 60 symbols), so no tokenizer to train.
-- **Model:** a small GPT-style decoder in plain PyTorch: 6 layers, width 256, 4
-  heads, context 1,024 characters, about 4.7M parameters (12·L·d²). Trained on
-  MPS.
-- **Pretraining corpus:** episodes from random, heuristic and ε-heuristic play
-  on 250000–289999. The planner is left out of the corpus, so a gain can't come
-  from having seen the label policy play.
-- **Fine-tuning task:** given a rendered state and its legal actions, choose an
-  action; loss is cross-entropy over the legal actions only. Labels are the
-  planner's choices on 290000–294999: exact on M2, depth 2 with V1 on M4.
-- **Arms:**
-  - A: random initialisation, then fine-tuning;
-  - B: pretraining, then the same fine-tuning.
+- **Renderer:** deterministic text per decision.
+  - A state block: stage, round, active ally; each ally's HP and remaining
+    resources; each enemy's HP and max HP, AC, attack bonus and damage dice; the
+    legal actions by name ("Attack Enemy 1", "Cleave", "Second Wind",
+    "Action Surge", "End Turn").
+  - Then `Action: <name>`, and an outcome line built from the step's `info`
+    (`fighter_attack`, `cleave_attacks`, `healed`, `enemy_attacks`, HP after).
+  - Character-level vocabulary (about 60 symbols) fixed from the renderer's
+    alphabet. The same renderer is reused for Qwen later.
+- **Model:** a GPT-style decoder in plain PyTorch: 6 layers, width 256, 4 heads,
+  context 1,024 characters, about 4.7M parameters (12·L·d²), trained on MPS.
+- **Corpus:** random, stage-heuristic and ε-heuristic (ε = 0.15) play, 10,000
+  episodes per stage on 250000–279999. No planner play. The heuristic is a decent
+  policy (about 6 points of win probability below optimal on M2), so the corpus
+  teaches its choices as well as the dynamics; results are described as
+  pretraining on play traces.
+- **Arms**, same architecture and same fine-tuning:
+  - **A:** random initialisation, then fine-tuning.
+  - **B:** pretraining on the corpus, then fine-tuning.
+  - **B-masked:** pretraining with zero loss weight on the characters of each
+    `Action:` value (still present as context for the outcome line), then
+    fine-tuning.
 
-  Each arm runs at label budgets of 300, 3,000 and 30,000 decisions, with three
-  learner seeds each: 18 fine-tunes. Every stage checks that loss falls and the
-  weights move from where the stage started.
-- **Evaluation:**
-  - the grader on the fixed state sets (exact on M2, planner gap on M4);
-  - paired win rate on selection seeds;
-  - two held-out tests needing no simulator change:
-    - encounters whose enemy stats fall outside the fine-tuning range, selected
-      by filtering seeds;
-    - cross-stage transfer: fine-tune on M2 and M3, test on M4.
+  Report pretraining compute (characters seen, wall-clock) for B and B-masked;
+  A has none.
+- **Fine-tuning:** given the state block, score each legal action by the summed
+  log-probability of its name; softmax over the legal actions; cross-entropy
+  against the planner's choice. The policy acts by argmax. Labels are the
+  planner's choices on its own trajectories, and only multi-choice decisions count
+  toward a label budget.
+  - M4 labels: depth 2 with V1 (the grader's reference configuration) on
+    292000–295999, **excluding every encounter with an enemy at AC 18**. M4 AC is
+    sampled from 12–18, so about (6/7)³ ≈ 63% of encounters survive (*Estimate*).
+  - M2 labels: the exact planner on 290000–291999.
+- **Sanity checks** at every training stage: the loss falls, and the weights move
+  from where the stage started.
 
-  Held-out ability descriptions would need new abilities in the frozen
-  simulator, so they are out of scope here.
+### Evaluation
+
+- **Selection** (242000–243999, M4): the label-budget choice and checkpoint
+  choices.
+- **Frozen test** (244000–245999, M4), used once at the end, split by the same
+  filter:
+  - **in-band** (no enemy at AC 18, about 63%): the primary test;
+  - **held-out band** (at least one enemy at AC 18, about 37%): stats outside the
+    labels.
+- **Transfer to M4 without M4 labels:** A and B fine-tuned on M2 labels only,
+  tested on the frozen in-band M4 set. B's corpus contains M4 play, which is the
+  realistic case: plenty of unlabelled play, few labels. M4 differs from M2 in
+  three ways at once (a second ally, a third enemy whose "Attack Enemy 3" never
+  appears in the labels, and higher stat ranges: HP up to 24 against 20, attack up
+  to +7 against +6, damage bonus up to 6 against 4), so the result is read as one
+  combined shift. A fully unseen stage (M4 excluded from pretraining too) is out
+  of scope for the pilot.
+- **Grader:** the planner-estimated gap on M4 (the fixed state set once the
+  second PR lands, otherwise on the policy's own trajectories). It explains
+  results; it doesn't decide them.
 
 ### Decision rule, written before running
 
-- **Pretraining helps** if, at the two smallest label budgets, arm B's mean
-  per-decision gap on M4 is lower than arm A's by more than twice the seed-to-seed
-  standard error, and B's paired win rate against A on selection seeds has a 95%
-  interval above zero.
-- **Inconclusive** (overlapping intervals) is recorded as "no measurable benefit
-  at this corpus size and model scale". It still answers the learning question.
-- **Method check:** arm A seed 0 against arm A seed 1 shows no difference beyond
-  noise.
+- **Budget choice, before any B run:** train A alone at 300, 3,000 and 30,000 M4
+  labels (learner seed 0) and evaluate on the selection seeds, alongside random
+  and the reference planner on the same seeds. The primary budget is the one
+  whose win rate for A is nearest the midpoint between random's and the planner's;
+  on a tie, the smaller. Commit the choice to the branch before training B.
+- **Primary outcome:** the paired win-rate difference B − A on the frozen in-band
+  M4 set, at the primary budget.
+  - For each matched learner seed k = 0, 1, 2: B_k − A_k over the same
+    encounters, with its paired 95% interval (encounter uncertainty). Show all
+    three.
+  - The spread of the three is learner-seed variation, reported separately.
+- **Pretraining on play traces helps** if all three B_k − A_k are above zero and
+  the 95% interval of their mean is above zero. The mean is taken per encounter,
+  averaging the three pairs' differences, and the interval is over encounters.
+- **Inconclusive** otherwise, recorded as "no measurable benefit at this corpus
+  size and model scale". It still answers the learning question.
+- **The same rule for B-masked against A** is the secondary result. The held-out
+  band, the transfer test, the gaps and any other budgets explain the result;
+  they don't change it.
+- **Identity check:** one checkpoint against itself shows exactly zero
+  difference. Differences between learner seeds of the same arm are evidence about
+  training stability, not a failed check.
 
 ### Steps
 
 1. Branch `explore/tiny-pretraining` from `main` once the grader merges, or from
    the grader branch if it hasn't.
-2. Renderer and corpus generation, and a pilot of about 1,000 episodes to measure
-   characters per episode and generation speed.
-3. Model and pretraining loop; a pilot run to measure tokens per second on MPS.
-4. Label generation (M4 planner labels are the slow part).
-5. The 18 fine-tunes, evaluation, decision rule.
-6. History entry, tag `archive/tiny-pretraining`, delete the branch.
+2. Renderer and corpus; a pilot of 1,000 episodes to measure characters per
+   episode and generation speed.
+3. Model and pretraining loop; a pilot run to measure characters per second on
+   MPS. Then pretrain B and B-masked once each.
+4. Labels: M2 on 290000–291999, M4 on 292000–295999 after the AC filter; measure
+   planner seconds per label. If the filtered M4 range yields fewer than 30,000
+   multi-choice decisions, stop and ask; don't widen the range.
+5. The budget choice (A only, selection seeds).
+6. The primary comparison: A, B and B-masked × 3 learner seeds at the primary
+   budget, plus the transfer arms (A and B on M2 labels × 3 seeds). Frozen test
+   once.
+7. A sweep across all three budgets only if step 6 shows a gain worth
+   characterising.
+8. History entry, tag `archive/tiny-pretraining`, delete the branch.
 
 ### Cost
 
 *Estimate*, all on the Mac:
 
-- corpus: about 40,000 episodes, a few minutes, about 160 MB of text;
-- pretraining: tens of minutes per run (the pilot measures it);
-- M4 labels: 30,000 decisions at about 0.3 s, about 30 minutes on 5 workers;
-- fine-tunes: minutes each.
+- corpus: 30,000 episodes, minutes, about 120 MB of text;
+- pretraining: tens of minutes per run, two runs (the pilot measures it);
+- labels: about 30,000 M4 decisions at 0.3 s or more each with a cold cache, at
+  least 30 minutes on 5 workers;
+- fine-tunes: minutes each; 3 for the budget choice, 9 for the primary
+  comparison, 6 for transfer.
 
 ## After these
 
-The Qwen feature ladder (Gate 1 item 1 of the small-model plan) reuses the
-renderer and the grader. It needs Qwen2.5 weights and `transformers`, so it
-waits for disk space.
+Qwen2.5 0.5B and 1.5B, base against LoRA SFT, on the same renderer, action
+scoring and grader (Gate 1 item 2 of the small-model plan), directly after the
+tiny pilot. Disk space is no longer a blocker (213 GB free on 2026-12-23). It
+needs `transformers`, `peft` and `trl` (or `mlx-lm`) in the environment. The
+local Qwen2.5-0.5B-Instruct download is incomplete (11 MB) and must be fetched
+again; Qwen2.5-1.5B-Instruct is complete (2.9 GB). With 18 GB of RAM, LoRA at
+0.5B and 1.5B fits; 3B is tight. Choices use the selection seeds, and the frozen
+test is used once.
