@@ -250,10 +250,15 @@ analysis gets the correctness review.
 - **Deletions** that the change makes unnecessary go in the same PR. Unrelated
   cleanup gets its own PR.
 - **Contents:** no experiment code, and nothing without a current caller.
-- **Body:** written for the owner, who reads it before the diff. Someone who
-  hasn't seen the work should learn what changed, why, and how we know. Use
-  plain sentences; name a file or function only when the reader needs it, and
-  say what it is. Four parts:
+- **Body:** written for the owner, who reads it before the diff, and for an
+  outsider who knows the project's goal but not its vocabulary. Either should
+  learn what changed, why, and how we know. Use plain sentences and describe
+  things by what they are, never by internal codes: "the practice fight with
+  two fighters against three enemies", not its stage code; "an earlier
+  experiment", not its history number; "a trained win-chance network", not its
+  file nickname. Explain a technical term in a few words the first time, say
+  what each number means in practice, and name a file or function only when
+  the reader needs it. Four parts:
   - **Outcome:** what is true after this merges, with each key decision and
     its reason.
   - **Why it matters:** the goal or decision it serves.
@@ -268,12 +273,13 @@ analysis gets the correctness review.
   go there, so they can be rerun; a `Behavior: preserve` line stays at the top.
   For example:
 
-  > **Outcome:** M2 is graded against an exact value-iteration table instead of
-  > unbounded expectimax. Expectimax took 36 minutes on one encounter; the
-  > table takes 2 seconds.
+  > **Outcome:** decisions in the small practice fight (one fighter against two
+  > enemies) are graded against an exact table of win chances. Searching every
+  > dice roll instead took 36 minutes on one fight; the table takes 2 seconds.
   >
-  > **Evidence:** we regraded the M2 runs from H6 and H10 offline and
-  > reproduced their regret to six decimals.
+  > **Evidence:** we regraded eight policies that earlier experiments had
+  > scored and got the same results to six decimal places, offline on the
+  > simulator.
 - **Checks:** before opening it, run what CI runs:
   `python scripts/check_repository.py`, `python -m ruff check .` and
   `python -m pytest -q`.
