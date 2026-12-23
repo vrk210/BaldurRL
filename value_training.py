@@ -11,13 +11,14 @@ fit: regress V(observation) -> P(win) by binary cross-entropy on episode outcome
     python value_training.py fit --stage m4 --train runs/value/data/*.npz --val runs/value/val/*.npz --out runs/value/v0.npz
 """
 
-import json
 from argparse import ArgumentParser
+from math import isfinite
 from pathlib import Path
 from time import perf_counter
 
 import numpy as np
 
+import json_io
 from agents.policy import Policy
 from agents.value_functions import RaceValue, make_layout, value_features
 from combat.stages import make_env
@@ -102,6 +103,7 @@ def fit(stage: str, train: dict, val: dict, *, hidden: list[int], epochs: int,
     loss_fn = nn.BCEWithLogitsLoss()
     best = (float("inf"), None, -1)
     history = []
+    diverged = None
     generator = torch.Generator().manual_seed(seed)
     for epoch in range(epochs):
         net.train()
@@ -121,14 +123,21 @@ def fit(stage: str, train: dict, val: dict, *, hidden: list[int], epochs: int,
             val_bce = float(loss_fn(logits, y_val))
             prob = torch.sigmoid(logits)
             brier = float(((prob - y_val) ** 2).mean())
+        # A non-finite loss means the weights have diverged; every later epoch would be too.
+        if not all(isfinite(value) for value in (total, val_bce, brier)):
+            diverged = epoch
+            break
         history.append(dict(epoch=epoch, train_loss=total / len(order), val_bce_outcome=val_bce,
                             val_brier_outcome=brier))
-        print(json.dumps(history[-1]), flush=True)
+        print(json_io.dumps(history[-1]), flush=True)
         if val_bce < best[0]:
             state = [(m.weight.detach().numpy().T.copy(), m.bias.detach().numpy().copy())
                      for m in net if isinstance(m, nn.Linear)]
             best = (val_bce, state, epoch)
-    return best[1], dict(history=history, best_epoch=best[2], best_val_bce_outcome=best[0])
+    if best[1] is None:
+        raise ValueError(f"No usable epoch: the loss was not finite from epoch {diverged} on; try a lower --lr"
+                         if diverged is not None else "fit needs at least one epoch")
+    return best[1], dict(history=history, best_epoch=best[2], best_val_bce_outcome=best[0], diverged_at_epoch=diverged)
 
 
 def fit_race(stage: str, data: dict) -> tuple[float, float]:
@@ -151,7 +160,7 @@ def save_value(path: str, weights: list, meta: dict) -> None:
     for index, (w, b) in enumerate(weights):
         arrays[f"w{index}"] = w
         arrays[f"b{index}"] = b
-    np.savez(path, meta=json.dumps(meta), **arrays)
+    np.savez(path, meta=json_io.dumps(meta), **arrays)
 
 
 def main() -> None:
@@ -199,7 +208,7 @@ def main() -> None:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(args.out, **data)
         episodes_won = data["win"][np.r_[True, data["seed"][1:] != data["seed"][:-1]]].mean()
-        print(json.dumps(dict(out=args.out, decisions=len(data["win"]), win_rate=float(episodes_won),
+        print(json_io.dumps(dict(out=args.out, decisions=len(data["win"]), win_rate=float(episodes_won),
                               seconds=perf_counter() - tick)))
     elif args.command == "fit-race":
         scale, bias = fit_race(args.stage, load_data(args.train))
@@ -208,7 +217,7 @@ def main() -> None:
         y = val["win"].astype(np.float64)
         eps = 1e-12
         bce = float(-np.mean(y * np.log(prob + eps) + (1 - y) * np.log(1 - prob + eps)))
-        print(json.dumps(dict(scale=scale, bias=bias, val_bce_outcome=bce, val_brier_outcome=float(np.mean((prob - y) ** 2)))))
+        print(json_io.dumps(dict(scale=scale, bias=bias, val_bce_outcome=bce, val_brier_outcome=float(np.mean((prob - y) ** 2)))))
     else:
         train = load_data(args.train)
         val = load_data(args.val)
@@ -219,8 +228,8 @@ def main() -> None:
                     train=args.train, val=args.val, train_samples=int(len(train["win"])),
                     **{k: v for k, v in info.items() if k != "history"})
         save_value(args.out, weights, meta)
-        Path(args.out).with_suffix(".history.json").write_text(json.dumps(info, indent=2))
-        print(json.dumps({k: v for k, v in meta.items() if k not in ("train", "val")}))
+        Path(args.out).with_suffix(".history.json").write_text(json_io.dumps(info, indent=2))
+        print(json_io.dumps({k: v for k, v in meta.items() if k not in ("train", "val")}))
 
 
 if __name__ == "__main__":

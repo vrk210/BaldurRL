@@ -65,6 +65,16 @@ def test_explicit_fixture_and_configuration_are_allowed(tmp_path):
     assert check(tmp_path, tracked) == []
 
 
+def test_json_goes_through_json_io(tmp_path):
+    files = {"a.py": "import json\n", "b.py": "from json import loads\n", "json_io.py": "import json\n",
+             "tests/test_a.py": "import json\n"}
+    tracked = repository(tmp_path, "".join(row(name) for name in files), files)
+    assert check(tmp_path, tracked) == [
+        "Standard-library json import in a.py:1; read and write JSON through json_io",
+        "Standard-library json import in b.py:1; read and write JSON through json_io",
+    ]
+
+
 def test_private_import_and_unlisted_cli_are_rejected(tmp_path):
     tracked = repository(tmp_path, row("a.py"), {"a.py": "from other import _hidden\nif __name__ == '__main__':\n    pass\n"})
     assert check(tmp_path, tracked) == ["Private-name import _hidden in a.py:1", "Inventory must identify the CLI: a.py"]

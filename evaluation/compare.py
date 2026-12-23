@@ -1,18 +1,19 @@
 """Compare saved evaluation traces without rerunning combat or policies."""
 
-import json
 from argparse import ArgumentParser
 from pathlib import Path
 from typing import Any
 
+import json_io
+
 
 def _read_run(card_path: Path) -> tuple[dict[str, Any], dict[int, dict[str, Any]]]:
-    card = json.loads(card_path.read_text(encoding="utf-8"))
+    card = json_io.load(card_path)
     trace_path = card_path.parent / card["trace_file"]
     episodes: dict[int, dict[str, Any]] = {}
     with trace_path.open(encoding="utf-8") as handle:
         for line in handle:
-            episode = json.loads(line)
+            episode = json_io.loads(line)
             episodes[episode["result"]["seed"]] = episode
     return card, episodes
 
@@ -86,8 +87,8 @@ def main() -> None:
     args = parser.parse_args()
     report = compare_run_cards(args.first, args.second)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"episodes": report["episodes"], "outcomes": report["outcomes"], "loss_cases": len(report["loss_cases"])}, indent=2))
+    args.output.write_text(json_io.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json_io.dumps({"episodes": report["episodes"], "outcomes": report["outcomes"], "loss_cases": len(report["loss_cases"])}, indent=2))
 
 
 if __name__ == "__main__":

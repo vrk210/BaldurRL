@@ -22,13 +22,13 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 from enum import Enum
-import json
 from math import isclose, isfinite
 from pathlib import Path
 import re
 import sys
 from typing import Any, Mapping, Sequence
 
+import json_io
 from .command_transport import CommandSession
 from .commands import (
     ActionCommand, ActionType, AcknowledgementStatus, CommandAcknowledgement,
@@ -36,7 +36,7 @@ from .commands import (
 )
 from .reader import RecordDirectoryReader, validate_sequence
 from .schema import EntitySnapshot, EventKind, GameEvent, GameSnapshot, ResourceValue, TargetKind
-from .serialization import Record, strict_json_loads
+from .serialization import Record
 
 
 TRIAL_SCHEMA_VERSION = 1
@@ -121,8 +121,8 @@ class Check:
 
 def _load_json(path: Path) -> Any:
     try:
-        return strict_json_loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        return json_io.load(path)
+    except (OSError, ValueError) as exc:
         raise ValueError(f"Invalid JSON in {path}: {exc}") from exc
 
 
@@ -262,8 +262,7 @@ def init_trial(path: str | Path, kind: TrialKind) -> Path:
     destination.parent.mkdir(parents=True, exist_ok=True)
     try:
         with destination.open("x", encoding="utf-8") as stream:
-            json.dump(trial_template(kind), stream, indent=2, allow_nan=False)
-            stream.write("\n")
+            stream.write(json_io.dumps(trial_template(kind), indent=2) + "\n")
     except FileExistsError as exc:
         raise ValueError(f"Refusing to replace existing trial template: {destination}") from exc
     return destination
@@ -688,7 +687,7 @@ def analyze_file(trial_path: str | Path, records_dir: str | Path,
 
 
 def _write_report(report: Mapping[str, Any], output: str | Path | None) -> None:
-    encoded = json.dumps(report, indent=2, allow_nan=False) + "\n"
+    encoded = json_io.dumps(report, indent=2) + "\n"
     if output is not None:
         Path(output).write_text(encoded, encoding="utf-8")
     sys.stdout.write(encoded)
@@ -748,7 +747,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         args = parser.parse_args(argv)
         if args.command == "init":
             path = init_trial(args.path, TrialKind(args.kind))
-            print(json.dumps({"status": "CREATED", "path": str(path), "schema_version": 1}))
+            print(json_io.dumps({"status": "CREATED", "path": str(path), "schema_version": 1}))
             return 0
         _validate_output_destination(args.output, args.trial, args.records, args.session_dir)
         report = analyze_file(args.trial, args.records, args.session_dir)
@@ -757,7 +756,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (OSError, ValueError, TypeError) as exc:
         error = {"schema_version": REPORT_SCHEMA_VERSION, "status": "ERROR", "exit_code": 2,
                  "error_type": "usage_or_validation_error", "reason": str(exc), "live_verified": False}
-        sys.stderr.write(json.dumps(error, indent=2) + "\n")
+        sys.stderr.write(json_io.dumps(error, indent=2) + "\n")
         return 2
 
 

@@ -11,7 +11,8 @@ from agents.value_functions import MLPValue, RaceValue, make_layout, value_featu
 from combat.stages import make_env
 from evaluation.evaluate import evaluate
 from evaluation.planning_eval import run_chunk, summarize
-from value_training import EpsilonPolicy, collect, save_value
+import json_io
+from value_training import EpsilonPolicy, collect, fit, save_value
 
 
 def m4_obs(seed=0):
@@ -57,6 +58,39 @@ def test_mlp_value_round_trip_and_canonical_inputs(tmp_path):
     active_changed[2] = 0
     assert not np.allclose(value_features(layout, active_changed[None]), value_features(layout, obs[None]))
     assert np.all(value_features(layout, obs[None]) <= 1.0)
+
+
+@pytest.mark.parametrize("good_epochs", [2, 0])
+def test_fit_stops_where_training_diverges(monkeypatch, good_epochs):
+    import torch
+
+    data = collect("m4", M4ThreatAwareAgent(), range(500, 503))
+
+    class Diverging(torch.optim.AdamW):
+        """One step per epoch (batch = all data); weights turn NaN after the good epochs."""
+        steps = 0
+
+        def step(self, closure=None):
+            result = super().step(closure)
+            Diverging.steps += 1
+            if Diverging.steps > good_epochs:
+                with torch.no_grad():
+                    for group in self.param_groups:
+                        for parameter in group["params"]:
+                            parameter.fill_(float("nan"))
+            return result
+
+    monkeypatch.setattr(torch.optim, "AdamW", Diverging)
+    options = dict(hidden=[8], epochs=5, batch_size=len(data["win"]), lr=1e-3, weight_decay=0.0, seed=0, threads=1)
+    if not good_epochs:
+        with pytest.raises(ValueError, match="No usable epoch: the loss was not finite from epoch 0 on"):
+            fit("m4", data, data, **options)
+        return
+    weights, info = fit("m4", data, data, **options)
+    assert info["diverged_at_epoch"] == good_epochs
+    assert [row["epoch"] for row in info["history"]] == list(range(good_epochs))
+    assert all(np.all(np.isfinite(array)) for layer in weights for array in layer)
+    json_io.dumps(info)
 
 
 def test_collect_labels_every_decision_with_the_episode_outcome():

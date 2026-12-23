@@ -8,7 +8,6 @@ results do not depend on the worker count (all policies here are deterministic
 given the observation). Output holds per-seed outcomes for paired comparisons.
 """
 
-import json
 from argparse import ArgumentParser
 from concurrent.futures import ProcessPoolExecutor
 from math import sqrt
@@ -17,6 +16,7 @@ from time import perf_counter
 
 import numpy as np
 
+import json_io
 from agents.policy import Policy
 from combat.stages import make_env
 from evaluation.seeds import require_not_frozen
@@ -170,8 +170,8 @@ def main() -> None:
     payload = dict(name=args.name, stage=args.stage, spec=spec, seed_start=args.seed_start,
                    episodes=args.episodes, summary=summary, results=rows)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(payload, indent=1) + "\n")
-    print(json.dumps(dict(name=args.name, **summary)))
+    Path(args.out).write_text(json_io.dumps(payload, indent=1) + "\n")
+    print(json_io.dumps(dict(name=args.name, **summary)))
 
 
 if __name__ == "__main__":

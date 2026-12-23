@@ -7,7 +7,6 @@ evaluation runs on the fixed held-out list
 comparable against the random/heuristic baselines.
 """
 
-import json
 import warnings
 from argparse import ArgumentParser, Namespace
 from functools import partial
@@ -21,6 +20,7 @@ from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecEnv
 
+import json_io
 from combat.stages import make_env
 from evaluation.evaluate import SB3Policy, evaluate, write_run_card
 from evaluation.seeds import require_not_frozen
@@ -182,7 +182,7 @@ def train(args: Namespace) -> dict[str, Any]:
         callback=[checkpoint_callback, eval_callback],
     )
     elapsed_seconds = perf_counter() - started_at
-    (save_dir / "training_metadata.json").write_text(json.dumps({
+    (save_dir / "training_metadata.json").write_text(json_io.dumps({
         "stage": args.stage,
         "seed": args.seed,
         "requested_timesteps": args.timesteps,
@@ -198,7 +198,7 @@ def train(args: Namespace) -> dict[str, Any]:
     )
     payload = summary.as_dict()
     with open(save_dir / "final_eval.json", "w", encoding="utf-8") as handle:
-        handle.write(json.dumps(payload, indent=2) + "\n")
+        handle.write(json_io.dumps(payload, indent=2) + "\n")
     write_run_card(
         save_dir / "final_run_card.json",
         policy="ppo",

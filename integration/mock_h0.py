@@ -1,8 +1,8 @@
 """Synthetic H0 records for testing the file bridge without BG3."""
 
-import json
 from pathlib import Path
 
+import json_io
 from .schema import SCHEMA_VERSION, CombatSnapshot, EntitySnapshot, EventKind, GameEvent, GameSnapshot
 from .serialization import Record, record_to_dict
 
@@ -41,7 +41,7 @@ def write_mock_trace(directory: str | Path) -> tuple[Path, ...]:
     paths: list[Path] = []
     for record in mock_records():
         path = destination / f"mock-{record.sequence:04d}.json"
-        path.write_text(json.dumps(record_to_dict(record), indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        path.write_text(json_io.dumps(record_to_dict(record), indent=2) + "\n", encoding="utf-8")
         paths.append(path)
     return tuple(paths)
 

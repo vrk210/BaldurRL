@@ -1,10 +1,11 @@
 """Paired win-rate comparison of two run cards evaluated on the same episode seeds."""
 
-import json
 from argparse import ArgumentParser
 from math import sqrt
 from pathlib import Path
 from typing import Any
+
+import json_io
 
 
 def wins_from_card(card: dict[str, Any]) -> dict[int, int]:
@@ -39,8 +40,8 @@ def paired_comparison(first: dict[int, int], second: dict[int, int]) -> dict[str
 
 
 def compare_cards(first_path: Path, second_path: Path) -> dict[str, float | int]:
-    first = json.loads(Path(first_path).read_text(encoding="utf-8"))
-    second = json.loads(Path(second_path).read_text(encoding="utf-8"))
+    first = json_io.load(first_path)
+    second = json_io.load(second_path)
     if first.get("stage") != second.get("stage"):
         raise ValueError("Run cards come from different stages")
     return paired_comparison(wins_from_card(first), wins_from_card(second))
@@ -51,7 +52,7 @@ def main() -> None:
     parser.add_argument("first", type=Path)
     parser.add_argument("second", type=Path)
     args = parser.parse_args()
-    print(json.dumps(compare_cards(args.first, args.second), indent=2))
+    print(json_io.dumps(compare_cards(args.first, args.second), indent=2))
 
 
 if __name__ == "__main__":

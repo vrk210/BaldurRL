@@ -1,6 +1,5 @@
 """Seeded, policy-agnostic evaluation of the staged combat environments."""
 
-import json
 from argparse import ArgumentParser
 from contextlib import nullcontext
 from dataclasses import dataclass
@@ -11,6 +10,7 @@ from typing import Any, Iterable
 
 import numpy as np
 
+import json_io
 from combat.stages import make_env
 from agents.policy import Policy
 from evaluation.seeds import require_not_frozen
@@ -283,7 +283,7 @@ def evaluate(
                 )
                 results.append(result)
                 if trace_file is not None:
-                    trace_file.write(json.dumps({"result": result.as_dict(), "steps": steps}) + "\n")
+                    trace_file.write(json_io.dumps({"result": result.as_dict(), "steps": steps}) + "\n")
     finally:
         env.close()
     if not results:
@@ -326,7 +326,7 @@ def write_run_card(
     }
     if rollout_settings is not None:
         card["rollout_settings"] = rollout_settings
-    output_path.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
+    output_path.write_text(json_io.dumps(card, indent=2) + "\n", encoding="utf-8")
 
 
 def main() -> None:
@@ -413,7 +413,7 @@ def main() -> None:
             rollout_settings=rollout_settings,
         )
     if args.format == "json":
-        output = json.dumps(summary.as_dict(), indent=2)
+        output = json_io.dumps(summary.as_dict(), indent=2)
     else:
         payload = summary.as_dict()
         lines = [

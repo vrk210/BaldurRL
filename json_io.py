@@ -1,0 +1,60 @@
+"""The one JSON reader and writer.
+
+Every JSON document the code reads or writes goes through here, so all of it is
+standard JSON: duplicate fields and NaN/Infinity are refused on the way in and
+on the way out. `scripts/compare_refactor.py` alone uses the standard library,
+because it runs on older trees that predate this module.
+"""
+
+import json
+from math import isfinite
+from pathlib import Path
+from typing import Any
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON field {key!r}")
+        result[key] = value
+    return result
+
+
+def _invalid_constant(value: str) -> None:
+    raise ValueError(f"Nonstandard JSON constant {value}; JSON has no NaN or Infinity")
+
+
+def loads(text: str | bytes) -> Any:
+    """Parse one JSON document. Bytes must be UTF-8; a leading byte-order mark is ignored."""
+    if isinstance(text, bytes):
+        text = text.decode("utf-8-sig")
+    return json.loads(text, object_pairs_hook=_unique_object, parse_constant=_invalid_constant)
+
+
+def load(path: str | Path) -> Any:
+    """Read and parse one JSON file."""
+    return loads(Path(path).read_bytes())
+
+
+def _non_finite(value: Any, where: str) -> str | None:
+    if isinstance(value, float):
+        return None if isfinite(value) else f"{where or 'the value'} is {value}"
+    if isinstance(value, dict):
+        items = ((f"{where}.{key}" if where else str(key), item) for key, item in value.items())
+    elif isinstance(value, (list, tuple)):
+        items = ((f"{where}[{index}]", item) for index, item in enumerate(value))
+    else:
+        return None
+    return next((found for path, item in items if (found := _non_finite(item, path))), None)
+
+
+def dumps(value: Any, **options: Any) -> str:
+    """Serialize to standard JSON; NaN or Infinity is refused with the path to it."""
+    try:
+        return json.dumps(value, allow_nan=False, **options)
+    except ValueError as exc:
+        found = _non_finite(value, "")
+        if found is None:
+            raise
+        raise ValueError(f"{found}; JSON has no NaN or Infinity") from exc

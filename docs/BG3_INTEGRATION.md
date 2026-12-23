@@ -116,8 +116,8 @@ positions may be omitted or `null`; the serializer emits explicit `null` values.
 `parse_command()`, `parse_acknowledgement()`, and
 `parse_post_execution_observation()` reject unknown fields, missing
 required fields, unsupported versions, wrong types, unknown enum values, and
-inconsistent targets. Transport JSON loading additionally rejects duplicate
-object keys and nonstandard `NaN`/`Infinity` constants. File errors name the path.
+inconsistent targets. All JSON is read and written through `json_io`, which
+rejects duplicate object keys and `NaN`/`Infinity`. File errors name the path.
 Malformed inbox records fail closed with a validation error, rather than emitting
 an acknowledgement for an untrusted or unparseable command ID.
 

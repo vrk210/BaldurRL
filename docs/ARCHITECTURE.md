@@ -76,7 +76,7 @@ evidence of live BG3 behavior. The checker reads three purpose prefixes:
 | `integration/publish.py` | supported | CLI: python -m integration.publish; ready-marker record publication. |
 | `integration/reader.py` | supported | Ordered passive-record reader; preserve compatibility. |
 | `integration/schema.py` | supported | Versioned passive GameSnapshot/GameEvent records; preserve compatibility. |
-| `integration/serialization.py` | supported | Strict passive-record JSON decoding/encoding; strict JSON parser for record, protocol and trial files. |
+| `integration/serialization.py` | supported | Strict passive-record JSON decoding/encoding. |
 | `integration/session_runner.py` | supported | CLI: python -m integration.session_runner; isolated capture archival and health. |
 | `integration/windows_preflight.py` | supported | CLI: python -m integration.windows_preflight; read-only installation checks. |
 | `pyproject.toml` | supported | Pinned-tool lint configuration; no packaging framework. |
@@ -106,6 +106,7 @@ evidence of live BG3 behavior. The checker reads three purpose prefixes:
 | `tests/test_integration_reader.py` | verification-only | pytest verification: integration reader. |
 | `tests/test_integration_schema.py` | verification-only | pytest verification: integration schema. |
 | `tests/test_integration_serialization.py` | verification-only | pytest verification: integration serialization. |
+| `tests/test_json_io.py` | verification-only | pytest verification: shared JSON reader and writer. |
 | `tests/test_legality.py` | verification-only | pytest verification: legality. |
 | `tests/test_m3.py` | verification-only | pytest verification: m3. |
 | `tests/test_m4.py` | verification-only | pytest verification: m4. |
@@ -130,6 +131,7 @@ evidence of live BG3 behavior. The checker reads three purpose prefixes:
 | `tests/test_value_functions.py` | verification-only | pytest verification: value functions. |
 | `tests/test_windows_preflight.py` | verification-only | pytest verification: windows preflight. |
 | `tests/transition_harness.py` | verification-only | pytest verification: transition harness. |
+| `json_io.py` | supported | The one JSON reader and writer; refuses duplicate fields and NaN/Infinity both ways. |
 | `train.py` | supported | CLI: python train.py; masked PPO training; no combat rules. |
 | `value_training.py` | supported | CLI: python value_training.py; collect/fit model-independent planner values. |
 

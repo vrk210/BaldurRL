@@ -12,7 +12,8 @@ import time
 from argparse import ArgumentParser
 from pathlib import Path
 
-from .serialization import parse_record, strict_json_loads
+import json_io
+from .serialization import parse_record
 
 
 def file_signature(path: Path) -> tuple[int, ...]:
@@ -66,7 +67,7 @@ def publish_ready(
         if len(payload) != int(completion):
             raise ValueError(f"Completed record byte count mismatch: {pending}")
         try:
-            record = parse_record(strict_json_loads(payload))
+            record = parse_record(json_io.loads(payload))
         except (ValueError, UnicodeError, TypeError) as exc:
             raise ValueError(f"Invalid completed record in {pending}: {exc}") from exc
         if record.sequence != int(match[1]):

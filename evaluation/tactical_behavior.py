@@ -4,13 +4,13 @@ Reads ``episodes.jsonl`` written by ``evaluation.evaluate`` and decodes roles an
 positions from the recorded observations using the stage's field names.
 """
 
-import json
 from argparse import ArgumentParser
 from collections import Counter
 from pathlib import Path
 from statistics import mean
 from typing import Any
 
+import json_io
 from combat.tactical_env import tactical_observation_fields
 
 _ROLES = ("brute", "archer", "healer")
@@ -68,7 +68,7 @@ def summarize_episode(stage: str, episode: dict[str, Any]) -> dict[str, Any]:
 
 def summarize_run(stage: str, trace_path: Path) -> dict[str, Any]:
     with Path(trace_path).open(encoding="utf-8") as handle:
-        episodes = [summarize_episode(stage, json.loads(line)) for line in handle]
+        episodes = [summarize_episode(stage, json_io.loads(line)) for line in handle]
     n = len(episodes)
     total: Counter[str] = Counter()
     for episode in episodes:
@@ -114,7 +114,7 @@ def main() -> None:
     parser.add_argument("--stage", choices=["m5", "m6"], required=True)
     parser.add_argument("traces", type=Path, nargs="+", help="episodes.jsonl files")
     args = parser.parse_args()
-    print(json.dumps({str(path): summarize_run(args.stage, path) for path in args.traces}, indent=2))
+    print(json_io.dumps({str(path): summarize_run(args.stage, path) for path in args.traces}, indent=2))
 
 
 if __name__ == "__main__":

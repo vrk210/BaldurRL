@@ -15,7 +15,6 @@ on the state.
 from __future__ import annotations
 
 import hashlib
-import json
 import subprocess
 from argparse import ArgumentParser
 from collections import defaultdict
@@ -28,6 +27,7 @@ from typing import Any
 
 import numpy as np
 
+import json_io
 from agents.expectimax_agent import ExpectimaxAgent
 from combat.distributions import attack_damage_distribution, second_wind_healing_distribution
 from combat.simulation import simulation_from_observation
@@ -477,8 +477,8 @@ def main() -> None:
     }
     output = Path(args.out)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8")
-    print(json.dumps({"stage": args.stage, "policy": args.policy, **{
+    output.write_text(json_io.dumps(payload, indent=1) + "\n", encoding="utf-8")
+    print(json_io.dumps({"stage": args.stage, "policy": args.policy, **{
         k: summary[k] for k in (
             "episodes", "wins", "win_rate", "metric_kind", "gap_per_episode",
             "gap_per_episode_se", "mistake_decisions", "forced_decisions",
