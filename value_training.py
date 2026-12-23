@@ -1,13 +1,12 @@
 """Collect value-function data and fit a small win-probability MLP.
 
 collect: play seeded episodes with a policy and save every decision
-observation with the episode outcome (and, for the expectimax planner, the
-search root value at that decision).
+observation with the episode outcome.
 
     python value_training.py collect --stage m4 --policy threat --seed-start 20000 --episodes 4000 --out runs/value/data/threat_20000.npz
     python value_training.py collect --stage m4 --policy expectimax --leaf mlp:runs/value/v0.npz --depth 1 --seed-start 60000 --episodes 2000 --out runs/value/data/x1_60000.npz
 
-fit: regress V(observation) -> P(win) by binary cross-entropy on soft targets.
+fit: regress V(observation) -> P(win) by binary cross-entropy on episode outcomes.
 
     python value_training.py fit --stage m4 --train runs/value/data/*.npz --val runs/value/val/*.npz --out runs/value/v0.npz
 """
@@ -35,20 +34,16 @@ class EpsilonPolicy:
         self.base = base
         self.epsilon = epsilon
         self.rng = np.random.default_rng(seed)
-        self.last_diagnostics = None
 
     def choose_action(self, observation: np.ndarray, action_mask: np.ndarray) -> int:
         if self.rng.random() < self.epsilon:
-            self.last_diagnostics = None  # a random decision has no search value
             return int(self.rng.choice(np.flatnonzero(action_mask)))
-        action = self.base.choose_action(observation, action_mask)
-        self.last_diagnostics = getattr(self.base, "last_diagnostics", None)
-        return action
+        return self.base.choose_action(observation, action_mask)
 
 
 def collect(stage: str, policy: Policy, seeds: range) -> dict[str, np.ndarray]:
     env = make_env(stage)
-    observations, wins, values, seed_ids, steps, seconds, actions = [], [], [], [], [], [], []
+    observations, wins, seed_ids, steps, seconds, actions = [], [], [], [], [], []
     for seed in seeds:
         obs, _ = env.reset(seed=seed)
         start = len(observations)
@@ -60,8 +55,6 @@ def collect(stage: str, policy: Policy, seeds: range) -> dict[str, np.ndarray]:
             tick = perf_counter()
             action = policy.choose_action(obs, mask)
             seconds.append(perf_counter() - tick)
-            diagnostics = getattr(policy, "last_diagnostics", None)
-            values.append(float(getattr(diagnostics, "value", np.nan)) if diagnostics is not None else np.nan)
             observations.append(obs.copy())
             actions.append(action)
             seed_ids.append(seed)
@@ -73,7 +66,6 @@ def collect(stage: str, policy: Policy, seeds: range) -> dict[str, np.ndarray]:
     return dict(
         observations=np.asarray(observations, dtype=np.float32),
         win=np.asarray(wins, dtype=np.int8),
-        search_value=np.asarray(values, dtype=np.float32),
         seed=np.asarray(seed_ids, dtype=np.int32),
         step=np.asarray(steps, dtype=np.int16),
         seconds=np.asarray(seconds, dtype=np.float32),
@@ -86,73 +78,18 @@ def load_data(paths: list[str]) -> dict[str, np.ndarray]:
     return {key: np.concatenate([part[key] for part in parts]) for key in parts[0].files}
 
 
-def lambda_returns(search: np.ndarray, outcome: np.ndarray, seeds: np.ndarray, lam: float) -> np.ndarray:
-    """Per episode, G_t = (1 - lam) * root_t + lam * G_{t+1}, with G_T = outcome.
-
-    `root_t` is the search root value at decision t (a one-turn backup of the
-    leaf value); lam = 0 gives pure search targets and lam = 1 pure outcomes.
-    Decisions without a search value fall back to the outcome.
-    """
-    targets = np.empty_like(search)
-    following = None
-    for index in range(len(search) - 1, -1, -1):
-        if index == len(search) - 1 or seeds[index] != seeds[index + 1]:
-            following = outcome[index]
-        root = search[index] if np.isfinite(search[index]) else outcome[index]
-        following = (1 - lam) * root + lam * following
-        targets[index] = following
-    return targets
-
-
-def targets_for(data: dict[str, np.ndarray], mode: str) -> np.ndarray:
-    """'outcome', 'search' (root values), 'mix:<w>' (w*search + (1-w)*outcome),
-    or 'lambda:<lam>' (per-episode lambda-returns over search root values)."""
-    outcome = data["win"].astype(np.float64)
-    if mode == "outcome":
-        return outcome
-    raw = data["search_value"].astype(np.float64)
-    search = np.where(np.isfinite(raw), raw, outcome)
-    if mode == "search":
-        return search
-    if mode.startswith("mix:"):
-        weight = _unit_weight(mode)
-        return weight * search + (1 - weight) * outcome
-    if mode.startswith("lambda:"):
-        return lambda_returns(raw, outcome, data["seed"], _unit_weight(mode))
-    raise ValueError(f"Unknown target mode {mode!r}")
-
-
-def _unit_weight(mode: str) -> float:
-    weight = float(mode.split(":", 1)[1])
-    if not np.isfinite(weight) or not 0 <= weight <= 1:
-        raise ValueError("Target weight must be in [0, 1]")
-    return weight
-
-
-def end_turn_rows(stage: str, data: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
-    """Keep only decisions where END_TURN was chosen (afterstate training rows)."""
-    if "action" not in data:
-        raise ValueError("Afterstate fitting needs data collected with recorded actions")
-    env = make_env(stage)
-    end = [i for i, name in enumerate(env.action_names) if name == "END_TURN"][0]
-    keep = data["action"] == end
-    return {key: value[keep] for key, value in data.items()}
-
-
-def fit(stage: str, train: dict, val: dict, *, target: str, hidden: list[int], epochs: int,
-        batch_size: int, lr: float, weight_decay: float, seed: int, threads: int,
-        afterstate: bool = False) -> tuple[list, dict]:
+def fit(stage: str, train: dict, val: dict, *, hidden: list[int], epochs: int,
+        batch_size: int, lr: float, weight_decay: float, seed: int, threads: int) -> tuple[list, dict]:
     import torch
     from torch import nn
 
     torch.manual_seed(seed)
     torch.set_num_threads(threads)
     layout = make_layout(stage)
-    x_train = torch.tensor(value_features(layout, train["observations"], afterstate=afterstate), dtype=torch.float32)
-    y_train = torch.tensor(targets_for(train, target), dtype=torch.float32)
-    x_val = torch.tensor(value_features(layout, val["observations"], afterstate=afterstate), dtype=torch.float32)
-    y_val_outcome = torch.tensor(val["win"].astype(np.float64), dtype=torch.float32)
-    y_val_target = torch.tensor(targets_for(val, target), dtype=torch.float32)
+    x_train = torch.tensor(value_features(layout, train["observations"]), dtype=torch.float32)
+    y_train = torch.tensor(train["win"].astype(np.float64), dtype=torch.float32)
+    x_val = torch.tensor(value_features(layout, val["observations"]), dtype=torch.float32)
+    y_val = torch.tensor(val["win"].astype(np.float64), dtype=torch.float32)
     sizes = [x_train.shape[1], *hidden, 1]
     layers: list[nn.Module] = []
     for index in range(len(sizes) - 1):
@@ -181,18 +118,17 @@ def fit(stage: str, train: dict, val: dict, *, target: str, hidden: list[int], e
         net.eval()
         with torch.no_grad():
             logits = net(x_val).squeeze(1)
-            val_outcome = float(loss_fn(logits, y_val_outcome))
-            val_target = float(loss_fn(logits, y_val_target))
+            val_bce = float(loss_fn(logits, y_val))
             prob = torch.sigmoid(logits)
-            brier = float(((prob - y_val_outcome) ** 2).mean())
-        history.append(dict(epoch=epoch, train_loss=total / len(order), val_bce_outcome=val_outcome,
-                            val_bce_target=val_target, val_brier_outcome=brier))
+            brier = float(((prob - y_val) ** 2).mean())
+        history.append(dict(epoch=epoch, train_loss=total / len(order), val_bce_outcome=val_bce,
+                            val_brier_outcome=brier))
         print(json.dumps(history[-1]), flush=True)
-        if val_target < best[0]:
+        if val_bce < best[0]:
             state = [(m.weight.detach().numpy().T.copy(), m.bias.detach().numpy().copy())
                      for m in net if isinstance(m, nn.Linear)]
-            best = (val_target, state, epoch)
-    return best[1], dict(history=history, best_epoch=best[2], best_val_bce_target=best[0])
+            best = (val_bce, state, epoch)
+    return best[1], dict(history=history, best_epoch=best[2], best_val_bce_outcome=best[0])
 
 
 def fit_race(stage: str, data: dict, iterations: int = 50) -> tuple[float, float]:
@@ -224,8 +160,6 @@ def main() -> None:
     c = commands.add_parser("collect")
     c.add_argument("--stage", default="m4")
     c.add_argument("--policy", required=True, help="heuristic, heuristic:<variant>, threat, ppo, or expectimax")
-    c.add_argument("--afterstate-leaf")
-    c.add_argument("--decision-horizon", type=int, default=None)
     c.add_argument("--model")
     c.add_argument("--leaf")
     c.add_argument("--depth", type=int, default=1)
@@ -239,7 +173,6 @@ def main() -> None:
     f.add_argument("--stage", default="m4")
     f.add_argument("--train", nargs="+", required=True)
     f.add_argument("--val", nargs="+", required=True)
-    f.add_argument("--target", default="outcome")
     f.add_argument("--hidden", type=int, nargs="+", default=[128, 128])
     f.add_argument("--epochs", type=int, default=30)
     f.add_argument("--batch-size", type=int, default=2048)
@@ -247,7 +180,6 @@ def main() -> None:
     f.add_argument("--weight-decay", type=float, default=1e-4)
     f.add_argument("--seed", type=int, default=0)
     f.add_argument("--threads", type=int, default=4)
-    f.add_argument("--afterstate", action="store_true", help="fit an afterstate value on END_TURN rows")
     f.add_argument("--out", required=True)
     r = commands.add_parser("fit-race")
     r.add_argument("--stage", default="m4")
@@ -259,8 +191,7 @@ def main() -> None:
         # Training data must never come from a final-test range.
         require_not_frozen(range(args.seed_start, args.seed_start + args.episodes))
         policy = make_policy(args.stage, args.policy, model=args.model, leaf=args.leaf, depth=args.depth,
-                             always_search=True, node_budget=args.node_budget, afterstate_leaf=args.afterstate_leaf,
-                             decision_horizon=args.decision_horizon)
+                             node_budget=args.node_budget)
         if args.epsilon > 0:
             policy = EpsilonPolicy(policy, args.epsilon, args.agent_seed)
         tick = perf_counter()
@@ -281,14 +212,11 @@ def main() -> None:
     else:
         train = load_data(args.train)
         val = load_data(args.val)
-        if args.afterstate:
-            train, val = end_turn_rows(args.stage, train), end_turn_rows(args.stage, val)
-        weights, info = fit(args.stage, train, val, target=args.target, hidden=args.hidden, epochs=args.epochs,
+        weights, info = fit(args.stage, train, val, hidden=args.hidden, epochs=args.epochs,
                             batch_size=args.batch_size, lr=args.lr, weight_decay=args.weight_decay,
-                            seed=args.seed, threads=args.threads, afterstate=args.afterstate)
+                            seed=args.seed, threads=args.threads)
         meta = dict(stage=args.stage, layers=len(weights), canonicalize=True, feature_set="obs", hidden=args.hidden,
-                    afterstate=args.afterstate,
-                    target=args.target, train=args.train, val=args.val, train_samples=int(len(train["win"])),
+                    train=args.train, val=args.val, train_samples=int(len(train["win"])),
                     **{k: v for k, v in info.items() if k != "history"})
         save_value(args.out, weights, meta)
         Path(args.out).with_suffix(".history.json").write_text(json.dumps(info, indent=2))
