@@ -54,7 +54,7 @@ evidence of live BG3 behavior. The checker reads three purpose prefixes:
 | `combat/tactical_env.py` | supported | M5/M6 sampling, turns, observations and episode outcomes. |
 | `combat/tactical_transitions.py` | supported | Validated observation decoding used by the production table model; independent replay dynamics retained for verification. |
 | `combat/tactics.py` | supported | M5/M6 conditions, reach, enemy policies and turn lifecycle. |
-| `combat/transitions.py` | supported | Planner protocol, registry and M0–M4 exact dynamics. |
+| `combat/transitions.py` | supported | Planner protocol, per-stage model lookup and M0–M4 exact dynamics. |
 | `combat/turns.py` | supported | Deterministic turn order, dead-actor skipping and rounds. |
 | `evaluation/__init__.py` | supported | Package marker; no entry point. |
 | `evaluation/compare.py` | supported | CLI: python -m evaluation.compare; outcome/trace comparison. |

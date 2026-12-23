@@ -1,6 +1,6 @@
 """Independent replay oracle for exact M5/M6 chance-node transitions.
 
-The planner registry selects the faster table model; this implementation is
+Planners use the faster table model (`transition_model`); this implementation is
 retained for distribution verification against the real environment.
 
 The M0–M4 `RosterTransitionModel` enumerates outcomes from distribution tables.
@@ -42,7 +42,7 @@ from .resources import Resource
 from .rolls import AttackRoll, ModedAttackResult, RollMode, resolve_attack_with_mode, roll_attack
 from .simulation import simulation_from_observation
 from .tactical_env import TACTICAL_STAGES, TacticalCombatEnv
-from .transitions import Outcome, State, Status, register_transition_model
+from .transitions import Outcome, State, Status
 from .turns import TurnManager
 
 _STATUSES = tuple(Status)
@@ -358,13 +358,3 @@ class TacticalTransitionModel:
         result = tuple((p, done, s) for (done, s), p in merged.items())
         self._step_cache[state] = result
         return result
-
-
-def _table_factory(stage: str, observation: np.ndarray) -> TacticalTransitionModel:
-    from .table_tactical_transitions import TableTacticalTransitionModel
-
-    return TableTacticalTransitionModel.from_observation(stage, observation)
-
-
-for _stage in TACTICAL_STAGES:
-    register_transition_model(_stage, _table_factory)
