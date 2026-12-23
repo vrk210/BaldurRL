@@ -250,12 +250,30 @@ analysis gets the correctness review.
 - **Deletions** that the change makes unnecessary go in the same PR. Unrelated
   cleanup gets its own PR.
 - **Contents:** no experiment code, and nothing without a current caller.
-- **Body**, in four parts:
-  - **Outcome:** what is true after this merges.
+- **Body:** written for the owner, who reads it before the diff. Someone who
+  hasn't seen the work should learn what changed, why, and how we know. Use
+  plain sentences; name a file or function only when the reader needs it, and
+  say what it is. Four parts:
+  - **Outcome:** what is true after this merges, with each key decision and
+    its reason.
   - **Why it matters:** the goal or decision it serves.
-  - **Evidence:** live or practice results with exact commands, and the review
-    findings with their resolutions.
-  - **Not done:** what remains or didn't work.
+  - **Evidence:** one line per claim: we tested X and observed Y, using Z, and
+    whether Z was live, practice or offline. Give only the numbers that carry
+    the claim, each next to what it is compared with, and anything that
+    weakens it. One line on what review found and what was fixed or declined.
+  - **Not done:** what remains, what didn't work, and what needs the owner.
+
+  If the four parts run past about 200 words, move detail into a collapsed
+  `<details>` block at the end. Exact commands, tables and raw numbers always
+  go there, so they can be rerun; a `Behavior: preserve` line stays at the top.
+  For example:
+
+  > **Outcome:** M2 is graded against an exact value-iteration table instead of
+  > unbounded expectimax. Expectimax took 36 minutes on one encounter; the
+  > table takes 2 seconds.
+  >
+  > **Evidence:** we regraded the M2 runs from H6 and H10 offline and
+  > reproduced their regret to six decimals.
 - **Checks:** before opening it, run what CI runs:
   `python scripts/check_repository.py`, `python -m ruff check .` and
   `python -m pytest -q`.
