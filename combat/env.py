@@ -22,16 +22,15 @@ The Goblin's Action refreshes before its automatic turn. Action Surge grants
 one extra Action, including before the first attack; Second Wind spends its
 charge and Bonus Action, heals 1d10+2 capped at max HP, and requires missing HP.
 
-Default rewards are +1 victory, -1 defeat, otherwise 0. Completing round 50
+Rewards are +1 victory, -1 defeat, otherwise 0. Completing round 50
 without an outcome truncates at round 50 with zero reward; never enter round 51.
-Reward injection receives immutable before/after RewardSnapshots and semantic
-Action; it cannot change transitions. Info is diagnostic, not policy input.
+Info is diagnostic, not policy input.
 All sampling uses the environment's seeded RNG passed into mechanics; agents
 must never access its future draws. Mechanics define natural-roll/critical rules.
 """
 
-from dataclasses import asdict, dataclass
-from typing import Any, Callable
+from dataclasses import asdict
+from typing import Any
 
 import gymnasium as gym
 import numpy as np
@@ -60,28 +59,6 @@ OBSERVATION_FIELDS = (
     "goblin_hp",
     "round_number",
 )
-
-
-@dataclass(frozen=True)
-class RewardSnapshot:
-    fighter_hp: int
-    goblin_hp: int
-    round_number: int
-    fighter_resources: tuple[int, int, int, int]
-
-
-RewardFunction = Callable[[RewardSnapshot, Action, RewardSnapshot, bool, bool], float]
-
-
-def terminal_reward(
-    before: RewardSnapshot, action: Action, after: RewardSnapshot, terminated: bool, truncated: bool
-) -> float:
-    """M0's sparse win/loss reward; truncation and intermediate steps score zero."""
-    if terminated and after.goblin_hp == 0:
-        return 1.0
-    if terminated and after.fighter_hp == 0:
-        return -1.0
-    return 0.0
 
 
 def new_fighter() -> Fighter:
@@ -113,9 +90,8 @@ class BaldurCombatEnv(gym.Env[np.ndarray, int]):
     def decisions(self) -> tuple[DecisionSpec, ...]:
         return tuple(DecisionSpec(action) for action in M0_ACTIONS)
 
-    def __init__(self, reward_fn: RewardFunction = terminal_reward) -> None:
+    def __init__(self) -> None:
         super().__init__()
-        self.reward_fn = reward_fn
         self.action_space = spaces.Discrete(len(M0_ACTIONS))
         self.observation_space = spaces.Box(
             low=np.array([0, 0, 0, 0, 0, 0, 1], dtype=np.float32),
@@ -173,7 +149,6 @@ class BaldurCombatEnv(gym.Env[np.ndarray, int]):
         semantic_action = decision.action
         acting = turns.current
         attacker = roster.get(acting)
-        before = self._reward_snapshot()
         fighter_attack: AttackResult | None = None
         goblin_attack: AttackResult | None = None
         healed: int | None = None
@@ -203,8 +178,12 @@ class BaldurCombatEnv(gym.Env[np.ndarray, int]):
                 if wrapped:
                     self.round_number = turns.round_number
 
-        after = self._reward_snapshot()
-        reward = float(self.reward_fn(before, semantic_action, after, self._terminated, self._truncated))
+        fighter, goblin = self._characters()
+        reward = 0.0
+        if self._terminated and goblin.hp == 0:
+            reward = 1.0
+        elif self._terminated and fighter.hp == 0:
+            reward = -1.0
         info = self._get_info(semantic_action)
         if fighter_attack is not None:
             info["fighter_attack"] = asdict(fighter_attack)
@@ -258,20 +237,6 @@ class BaldurCombatEnv(gym.Env[np.ndarray, int]):
                 self.round_number,
             ],
             dtype=np.float32,
-        )
-
-    def _reward_snapshot(self) -> RewardSnapshot:
-        fighter, goblin = self._characters()
-        return RewardSnapshot(
-            fighter_hp=fighter.hp,
-            goblin_hp=goblin.hp,
-            round_number=self.round_number,
-            fighter_resources=tuple(fighter.resources.get(resource) for resource in (
-                Resource.ACTION,
-                Resource.BONUS_ACTION,
-                Resource.SECOND_WIND,
-                Resource.ACTION_SURGE,
-            )),
         )
 
     def _get_info(self, action: Action | None) -> dict[str, Any]:

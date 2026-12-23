@@ -19,9 +19,6 @@ the next round. Each enemy attacks the lowest living ally slot. One ally dying
 does not end combat. All enemies dead with an ally alive wins; all allies dead
 loses. If an injected transition kills both sides, defeat takes precedence.
 Terminal rewards are +1/-1 and otherwise 0, with round-50 truncation as in M0.
-Only M2 permits damage shaping: add 0.2 * enemy HP reduction / initial enemy max
-HP total per controlled decision. Enemy damage is excluded. Evaluate outcomes
-with terminal reward regardless of training shaping.
 
 The field-name builders and observation bounds define the exact float32 index
 contract: active ally index (M3/M4), ally blocks in slot order, enemy blocks in
@@ -123,14 +120,11 @@ class StagedCombatEnv(gym.Env[np.ndarray, int]):
 
     metadata = {"render_modes": []}
 
-    def __init__(self, stage: str, reward_mode: str = "terminal") -> None:
+    def __init__(self, stage: str) -> None:
         if stage not in ("m1a", "m1b", "m2", "m3", "m4"):
             raise ValueError(f"Unknown staged environment: {stage}")
-        if reward_mode not in ("terminal", "damage") or (reward_mode == "damage" and stage != "m2"):
-            raise ValueError(f"Reward mode {reward_mode!r} is unavailable for {stage}")
         super().__init__()
         self.stage = stage
-        self.reward_mode = reward_mode
         self.decisions = _decisions(stage)
         self.action_names = tuple(decision.label for decision in self.decisions)
         self.observation_fields = _fields(stage)
@@ -157,14 +151,12 @@ class StagedCombatEnv(gym.Env[np.ndarray, int]):
         self.round_number = 1
         self._terminated = False
         self._truncated = False
-        self._initial_enemy_hp = 0
 
     def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None) -> tuple[np.ndarray, dict[str, Any]]:
         super().reset(seed=seed)
         self.allies = tuple(self._new_ally() for _ in range(_ALLY_COUNTS.get(self.stage, 1)))
         self.fighter = self.allies[0]
         self.enemies = tuple(self._new_enemy(slot) for slot in range(_ENEMY_COUNTS.get(self.stage, 2)))
-        self._initial_enemy_hp = sum(enemy.max_hp for enemy in self.enemies)
         self.round_number = 1
         self._terminated = False
         self._truncated = False
@@ -255,7 +247,6 @@ class StagedCombatEnv(gym.Env[np.ndarray, int]):
         acting = turns.current
         attacker = roster.get(acting)
         opponents = roster.enemies if acting.side is Side.ALLY else roster.allies
-        before_enemy_hp = sum(enemy.hp for enemy in self.enemies)
         info: dict[str, Any] = {}
         if decision.action is Action.ATTACK:
             target = roster.get(resolve_target(acting, decision.target_index, roster))
@@ -301,9 +292,6 @@ class StagedCombatEnv(gym.Env[np.ndarray, int]):
             reward = -1.0
         else:
             reward = 0.0
-        if self.reward_mode == "damage":
-            damage = before_enemy_hp - sum(enemy.hp for enemy in self.enemies)
-            reward += 0.2 * damage / self._initial_enemy_hp
         info.update(self._info(decision))
         return self._observation(), reward, self._terminated, self._truncated, info
 
@@ -371,25 +359,21 @@ class StagedCombatEnv(gym.Env[np.ndarray, int]):
         return payload
 
 
-STAGES: dict[str, Callable[..., gym.Env]] = {
+STAGES: dict[str, Callable[[], gym.Env]] = {
     "m0": BaldurCombatEnv,
-    "m1a": lambda reward_mode="terminal": StagedCombatEnv("m1a", reward_mode),
-    "m1b": lambda reward_mode="terminal": StagedCombatEnv("m1b", reward_mode),
-    "m2": lambda reward_mode="terminal": StagedCombatEnv("m2", reward_mode),
-    "m3": lambda reward_mode="terminal": StagedCombatEnv("m3", reward_mode),
-    "m4": lambda reward_mode="terminal": StagedCombatEnv("m4", reward_mode),
-    "m5": lambda reward_mode="terminal": TacticalCombatEnv("m5", reward_mode),
-    "m6": lambda reward_mode="terminal": TacticalCombatEnv("m6", reward_mode),
+    "m1a": lambda: StagedCombatEnv("m1a"),
+    "m1b": lambda: StagedCombatEnv("m1b"),
+    "m2": lambda: StagedCombatEnv("m2"),
+    "m3": lambda: StagedCombatEnv("m3"),
+    "m4": lambda: StagedCombatEnv("m4"),
+    "m5": lambda: TacticalCombatEnv("m5"),
+    "m6": lambda: TacticalCombatEnv("m6"),
 }
 
 
-def make_env(stage: str, reward_mode: str = "terminal") -> gym.Env:
+def make_env(stage: str) -> gym.Env:
     try:
         factory = STAGES[stage]
     except KeyError as exc:
         raise ValueError(f"Unknown combat stage: {stage}") from exc
-    if stage == "m0":
-        if reward_mode != "terminal":
-            raise ValueError("M0 supports terminal reward only")
-        return factory()
-    return factory(reward_mode=reward_mode)
+    return factory()

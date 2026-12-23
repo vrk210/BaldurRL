@@ -1,7 +1,5 @@
 """Gymnasium contracts for the one-decision-per-step M0 environment."""
 
-from dataclasses import FrozenInstanceError
-
 import numpy as np
 import pytest
 from gymnasium import spaces
@@ -13,7 +11,6 @@ from combat.env import (
     M0_ACTIONS,
     OBSERVATION_FIELDS,
     BaldurCombatEnv,
-    RewardSnapshot,
 )
 from combat.resources import Resource
 
@@ -149,35 +146,6 @@ def test_seeded_action_sequence_is_reproducible() -> None:
         assert first_result[1:] == second_result[1:]
         if first_result[2] or first_result[3]:
             break
-
-
-def test_reward_callable_receives_semantic_action_and_immutable_snapshots() -> None:
-    seen: list[tuple[RewardSnapshot, Action, RewardSnapshot, bool, bool]] = []
-
-    def reward_fn(
-        before: RewardSnapshot, action: Action, after: RewardSnapshot, terminated: bool, truncated: bool
-    ) -> float:
-        seen.append((before, action, after, terminated, truncated))
-        return 0.25
-
-    env = BaldurCombatEnv(reward_fn=reward_fn)
-    env.reset(seed=0)
-    _, reward, _, _, _ = env.step(0)
-    assert reward == 0.25
-    before, action, after, terminated, truncated = seen[0]
-    assert action is Action.ATTACK
-    assert before.goblin_hp == 15 and after.goblin_hp < before.goblin_hp
-    assert before.fighter_resources[0] == 1 and after.fighter_resources[0] == 0
-    assert not terminated and not truncated
-    with pytest.raises(FrozenInstanceError):
-        before.goblin_hp = 0
-
-    _, reward, _, _, _ = env.step(2)
-    assert reward == 0.25
-    surge_before, surge_action, surge_after, _, _ = seen[1]
-    assert surge_action is Action.ACTION_SURGE
-    assert surge_before.fighter_resources[0] == 0
-    assert surge_after.fighter_resources[0] == 1
 
 
 def test_round_fifty_truncates_without_round_fifty_one() -> None:
