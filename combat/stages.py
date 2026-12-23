@@ -359,7 +359,7 @@ class StagedCombatEnv(gym.Env[np.ndarray, int]):
         return payload
 
 
-STAGES: dict[str, Callable[..., gym.Env]] = {
+STAGES: dict[str, Callable[[], gym.Env]] = {
     "m0": BaldurCombatEnv,
     "m1a": lambda: StagedCombatEnv("m1a"),
     "m1b": lambda: StagedCombatEnv("m1b"),

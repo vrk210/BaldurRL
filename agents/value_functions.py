@@ -215,16 +215,13 @@ class MLPValue:
     def features(self, observations: np.ndarray) -> np.ndarray:
         return value_features(self.layout, observations, self.canonicalize, afterstate=self.afterstate)
 
-    def logits(self, observations: np.ndarray) -> np.ndarray:
+    def __call__(self, observations: np.ndarray) -> np.ndarray:
         x = self.features(observations)
         for index, (w, b) in enumerate(self.weights):
             x = x @ w + b
             if index < len(self.weights) - 1:
                 x = np.maximum(x, 0.0)
-        return x[:, 0]
-
-    def __call__(self, observations: np.ndarray) -> np.ndarray:
-        return 1.0 / (1.0 + np.exp(-self.logits(observations)))
+        return 1.0 / (1.0 + np.exp(-x[:, 0]))
 
 
 def value_features(
