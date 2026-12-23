@@ -239,7 +239,8 @@ Three seconds is an observation timeout, not a verdict. An order with no
 visible effect by then is `uncertain`, and the harness reconciles it (watches
 until the order either takes effect or provably can't, for example because the
 turn ended) before sending another game command, so a late cast is never
-credited to the next action. `NotStarted` is reported only with that evidence.
+credited to the next action. The reason `NotStarted` is reported only with that
+evidence.
 Nothing is retried automatically; the model decides what to do next.
 
 JSON travels between the mod and the bridge. The model reads one compact line per
@@ -253,7 +254,7 @@ action` or `move_to e7: stopped after 4.5 m (blocked); 0 m left`.
 - Refusals per turn are capped (the value set from pilots). Hitting the cap ends
   the episode, or hands over to the teacher, and is logged as a failure, so a
   confused model can't spin.
-- The simulator emits the same records through
+- The simulator will emit the same records through
   [combat/legality.py](../combat/legality.py), so the student sees the same result
   lines in training and in play.
 
