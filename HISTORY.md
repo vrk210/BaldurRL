@@ -598,3 +598,56 @@ Seed ranges are registered in `evaluation/seeds.py` on `main`.
 - **Artifacts:** `b082262:reports/sim_phase_summary.md`; the never-run
   planning-scale task is in `~/BaldurRL-archive/prompts/`, and the data staged
   for it in `~/BaldurRL-archive/planning-scale/runs/value/` is a copy of H10's.
+
+## H20: Frozen Qwen policies on M4 (2026-12-22)
+- **Motive:** test a training loop for a small open-weight model on the
+  simulator before the live game: can frozen Qwen2.5 features plus small
+  trained heads choose M4 actions?
+- **Run:**
+  - branch `codex/m4-policy-review`, forked from `4060b68` (2026-10-09) and
+    never rebased; tag `archive/m4-policy-review-2026-12-22` (`a28e896`);
+  - a local Ollama pilot of Qwen2.5 1.5B/3B prompts on M1A–M4 (12-fight M4
+    pilot), then frozen Qwen2.5-1.5B with MaskablePPO action and value heads,
+    a supervised warm start from 224 heuristic labels, masked Double DQN, a
+    continued checkpoint, and a shared scorer without a displayed menu;
+  - seeds 24600–24623, 28000–28011, 35000–35263, 36000–36023, 38000–38999,
+    42000–42015 and 44000 onward; held-out comparisons on 24 fights.
+- **Outcome:**
+  - Prompting: the 1.5B Q4 model won 2/12 with flat JSON and 5/12 with grouped
+    JSON and semantic IDs; grouped 1.5B FP16 won 7/12, grouped 3B Q4 5/12.
+    It often ended the turn with an attack available; reversing the two
+    options recovered 24/24 attacks.
+  - Warm-started PPO won 16/24 and 15/24 against 10/24 and 2/24 for PPO alone;
+    the heuristic won 17/24.
+  - With frozen Qwen features and 768 decisions per seed, Double DQN won 0/24
+    and 14/24. Continuing one warm-started checkpoint went 9/24 → 9/24 → 4/24
+    and resumed passing up legal attacks.
+  - The shared scorer was invariant to candidate order (9 permutations,
+    91 states, 3 heads) and won 13/24 and 15/24.
+- **Learned:** menu order and format move a prompted small model's choices;
+  imitation before RL helped at this scale. Whether Qwen's features add
+  anything is not established.
+- **Irregularities:**
+  - Every "PPO" run took only 24 Adam steps (768 decisions, read from the
+    optimizer state), so RL was effectively untested.
+  - All policy comparisons are n=24 (pilots n=12); none would survive the
+    paired-encounter discipline in AGENTS.md.
+  - The shared scorer feeds raw state alongside Qwen features
+    (`experiments/m4/permutation_invariant/run.py:60`,
+    `shared_action_head.py:45-46`), so Qwen's contribution is unidentified.
+  - Grouping and labelling changed together in the prompting pilot.
+  - No seed range was registered; all of them fall inside ranges `main`
+    already marks as used (value data, planner selection, M5/M6 review).
+  - The branch's docs and reports predate `main`'s documentation rules and
+    link the deleted `STAGES_SPEC.md`; it could not merge.
+- **Open leads:** grade decisions by regret against exact oracles instead of
+  24-fight evaluations, then ablate the frozen features (raw, random
+  projection, random-init Qwen, pretrained Qwen, Qwen plus raw). That is the
+  Gate 1 plan (PR #20).
+- **Artifacts:**
+  - tag `archive/m4-policy-review-2026-12-22`: `docs/M4_POLICY_EXPERIMENTS.md`,
+    `reports/m4_heldout_3000_3999.md` (all sections after the 1M-PPO baseline),
+    `experiments/m4/`, `experiments/ollama/`, `agents/ollama_policy.py`;
+  - raw runs in the main checkout's `runs/`: `m4_grouped_masked_ppo/`,
+    `m4_double_dqn/`, `staged_ollama_pilot.qzqjgj8i/`,
+    `m4_format_checkpoint.t4rt5d9y/`.
