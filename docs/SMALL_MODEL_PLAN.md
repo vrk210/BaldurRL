@@ -39,9 +39,15 @@ dialogue, exploration and navigation.
   (forked from 4060b68, well behind main):
   - Frozen Qwen2.5-1.5B features feed a linear or shared scorer, warm-started by
     imitation, then trained with MaskablePPO.
-  - Every PPO run was 24 Adam steps (768 decisions), checked from the saved
-    optimizer state. RL was effectively not tested.
-  - Every evaluation was n=24 fights, a 95% interval of about ±18 points.
+  - The initial frozen-Qwen PPO runs were 24 Adam steps each (768 decisions),
+    checked from the saved optimizer state. Continuing one to 56 steps (1,792
+    decisions) dropped its held-out wins from 9/24 to 4/24 as it began passing
+    on legal attacks: a small-budget regression worth investigating. Compact MLP
+    PPO runs used 32,768 and 1M decisions.
+  - The frozen-Qwen policies were evaluated on 24 fights, a 95% interval of about
+    ±18–20 points. The compact PPO/DQN comparison used 1,000 test encounters.
+  - Reversing the displayed menu shifted the frozen Qwen's Attack-minus-End-Turn
+    score by about +2.6: display order matters.
   - Raw state reaches the scorer alongside the Qwen features (`run.py:60`,
     `shared_action_head.py:45-46`), so Qwen's contribution is unidentified.
 - **Game side.** The schema ([integration/schema.py](../integration/schema.py)),
@@ -64,16 +70,19 @@ All **decided** by the owner on 2026-12-22 unless marked.
 
 1. **The model makes every choice.** The harness never filters, ranks,
    recommends or automates a choice. If it ever says "best move: …", the wins
-   become the harness's.
+   become the harness's. Leaving out what the game itself rules illegal (greyed
+   out or refused), and rejecting a stale command, are not filtering. Where
+   legality is unknown, the option stays, marked unknown.
 2. **Division of labour.**
-   - The **model** does every choice, plus odds and arithmetic: hit chance,
-     expected damage, whether a kill is possible. It also does planning, memory
-     use and knowledge use.
+   - The **model** does every choice, plus the odds and arithmetic beyond what the
+     game shows a player: expected damage, whether a kill is possible, how
+     attacks combine over a turn. It also does planning, memory use and knowledge
+     use.
    - The **harness** owns rules and legality, geometry, and perception: legal
-     actions as the game shows them, the game's refusal reasons, distances, reach
-     this turn ("melee now / needs Dash / out of range"), line of sight, the
-     game's path preview, who an area effect would hit, high ground, hazards and
-     surfaces.
+     actions as the game shows them, the game's refusal reasons, what the game
+     shows on hover (damage range, hit chance), distances, reach this turn
+     ("melee now / needs Dash / out of range"), line of sight, the game's path
+     preview, who an area effect would hit, high ground, hazards and surfaces.
    - Why: geometry from text coordinates is a representation problem. An Opus agent
      made 17 moves beyond its remaining movement until reach labels were added
      (*unverified*). A human gets this information from the screen.
@@ -85,10 +94,21 @@ All **decided** by the owner on 2026-12-22 unless marked.
 5. **The small model gets player-legitimate tools:** wiki lookup, notes, the quest
    journal and the map. A cheaper path than full teacher playthroughs is wanted:
    the student plays itself and calls the teacher only when stuck.
-6. **Platform.** *Proposed.* Game on the Windows PC with Norbyte's Script Extender
-   (BaldurRL's collector, runbook and CI already target it); training on its RTX
-   4070 under WSL2; the Mac for offline work now. See
+6. **Platform: Windows.** The game runs on the Windows PC with Norbyte's Script
+   Extender (BaldurRL's collector, runbook and CI already target it); training
+   runs on its RTX 4070 under WSL2; the Mac does offline work now. See
    [Compute and hosting](#compute-and-hosting).
+7. **Hover information is shown.** The observation includes what BG3 shows a
+   player on hover: an ability's damage range and the hit chance against the
+   target. Hiding hit chance is kept as an ablation
+   ([section 7](#7-experiments-that-measure-what-the-model-carries)).
+8. **Gated sequence.** Work proceeds in three gates: the simulator ML loop on the
+   Mac, then a minimal live probe on the PC, then the full-game harness designed
+   from real captures ([Work plan](#work-plan)). The first deliverable is a
+   controlled M4 comparison plus one replayable live fight.
+9. **Teacher: a frontier API,** chosen later by a cost analysis on a measured
+   pilot, and only one whose terms allow training on its outputs
+   ([Licensing and terms](#licensing-and-terms)).
 
 ## How the model plays
 
@@ -124,11 +144,19 @@ model.
 
 ### Observation
 
-Only what a player could see: entities only when a party member perceives them, fields the game's UI shows, no
-internal ids or story flags. On top of that, the harness's perception and geometry
-facts from decision 2. HP is exact (current/max), never a rounded percentage.
-Enemy AC appears only once the game reveals it. Hit chance is **not** shown, because
-odds are the model's job; see [Open questions](#open-questions).
+Only what a player could see: entities only when a party member perceives them,
+fields the game's UI shows, no internal ids or story flags. On top of that, the
+harness's perception and geometry facts from decision 2. HP is exact
+(current/max), never a rounded percentage. Enemy AC appears only once the game
+reveals it.
+
+Hover information is shown as a player sees it (decision 7): each ability's
+damage range and the hit chance against each target. The model still does the
+arithmetic a player does in their head: expected damage, kill chance, and how
+attacks combine over a turn. Hit chance may not be in the server-side state the
+mod reads (*unverified*); if not, the mod either reads it from the UI or
+recomputes it with the game's formula, and a live session checks the
+recomputation against the UI before it is trusted.
 
 ### Action interface
 
@@ -139,10 +167,14 @@ tokens.
 - **Main interface:** a compact action language such as `cast fire_bolt e12`,
   `move_to e7`, `say 2`, `wiki "Sleep"`. A grammar constrains generation, so every
   output is well formed.
-- **For combat, optionally:** list the actions the game currently allows and have
-  the model score each one with its own token probabilities. Nothing is generated,
-  so nothing can be malformed, and it suits RL. Movement then has to target an
-  entity or landmark rather than free coordinates.
+- **For combat, optionally:** list the candidate actions and have the model score
+  each one with its own token probabilities. Nothing is generated, so nothing can
+  be malformed, and it suits RL. Movement then has to target an entity or landmark
+  rather than free coordinates. In the simulator, legality is exact. In live BG3,
+  target legality often can't be known before trying
+  ([lessons](BG3_HARNESS_LESSONS.md#the-engine-is-the-legality-oracle-but-only-after-the-order)),
+  so the list holds what the game shows as available, targets of unknown legality
+  stay in it marked unknown, and a refusal is an outcome, not a filter.
 
 ### Tools
 
@@ -160,6 +192,49 @@ specialised tools; a small model learns a few verbs more easily.
 The current observation comes with every step, so the model never spends an action
 asking for it. Route-finding is left to the model: the map shows explored areas, as
 it does for a player, but no computed routes.
+
+### Action results
+
+*Proposed.* Every game action returns a result record. It extends
+`CommandAcknowledgement` ([integration/commands.py](../integration/commands.py)),
+which today carries a status (accepted, rejected, resolved, failed, uncertain) and
+a free-text reason, with:
+
+| Field | Meaning |
+|---|---|
+| `reason_code` | The game's own outcome or refusal code (from `SpellCastOutcome.Result`, *unverified*), not our paraphrase |
+| `spent` | What the action used: action, bonus action, movement, spell slot, item; read from state differences |
+| `roll` | The attack or save roll and its total, when there was one (from `SpellCastRolls`, *unverified*) |
+| `changes` | The state difference: HP, conditions, positions, deaths |
+| `moved_m`, `stopped`, `movement_left_m` | For moves: distance covered, why it stopped early, movement left |
+
+An order the game hasn't started within 3 s returns `NotStarted` and is never
+retried automatically; the model decides what to do next.
+
+JSON travels between the mod and the bridge. The model reads one compact line per
+result, for example `fire_bolt e12: hit (17 vs AC 13), 9 dmg, e12 4/13 HP; spent
+action` or `move_to e7: stopped after 4.5 m (blocked); 0 m left`.
+
+- Results state facts, never advice: what happened and the game's reason, not what
+  to do instead.
+- A refusal is a training signal. It stays in the trajectory and in the next
+  observation.
+- Refusals per turn are capped (the value set from pilots). Hitting the cap ends
+  the episode, or hands over to the teacher, and is logged as a failure, so a
+  confused model can't spin.
+- The simulator emits the same records through
+  [combat/legality.py](../combat/legality.py), so the student sees the same result
+  lines in training and in play.
+
+### Token budget
+
+*Estimate.* The prompt is rebuilt each step from the current observation, recent
+events, notes and the last few results, so it has a bounded size and a run's
+tokens grow linearly with steps, not quadratically. For a full game of about 20k
+steps: observations 6–20M tokens, notes 4–10M, events and results 1–3M, model
+output 0.3–3M. Result records are about 2–3% of the total. The levers are a
+compact observation, bounded notes, short or no written working, and a low refusal
+rate.
 
 ### Our loop, and MCP only as a convenience
 
@@ -188,17 +263,29 @@ it does for a player, but no computed routes.
 
 ### How orders reach the game
 
-**Open.** The 2026-10-09 decision says to revisit it on new evidence, and there
-is some (*unverified*): removing three ignore flags made the game itself refuse illegal casts (4 of 4), though costs then need checking after
-each action.
+The 2026-10-09 decision (UI first) stands. It says to revisit on new evidence, and
+there is some (*unverified*): removing three ignore flags made the game itself
+refuse illegal casts (4 of 4), though costs then need checking after each action.
+The sequence and the evidence criteria below are **decided**; the route itself
+stays open until that evidence is in.
 
 | Route | For | Against |
 |---|---|---|
 | Script calls with the flags removed | Much less work; reliable targeting | Costs must be audited after every action; not human input |
 | UI input (extender key presses, Windows input as fallback) | Most faithful to human play | Focus, targeting and timing are hard; unproven |
 
-Level-up screens, menus and reaction prompts need a UI layer either way. Probe both
-routes in the first live session.
+Level-up screens, menus and reaction prompts need a UI layer either way.
+
+Sequence:
+
+1. Keep the first live capture passive and human-played, with the existing H0
+   collector.
+2. Verify one ability and End Turn through the existing UI-first path.
+3. Probe the script route separately.
+
+The evidence that would justify changing the 2026-10-09 decision: with the flags
+removed, the engine refuses illegal targets; audited costs come out right; and the
+script route matches UI play on the same encounter.
 
 ## How the model learns
 
@@ -207,12 +294,31 @@ routes in the first live session.
 Before training anything new, make results trustworthy. All of this runs on the
 current simulator.
 
-- **Grade decisions by regret, not win rate.** Use the M2 exact optimum and the M4
-  planner as references. A 24-fight evaluation can't separate the models.
-- **Answer the Qwen question** from the M4 work with a feature ladder: raw state,
-  a random projection, randomly initialised Qwen, pretrained Qwen, and pretrained
-  Qwen plus raw state. Each is trained the same way and graded by regret. Also
-  ablate inputs on the existing heads.
+- **Diagnostics and outcome, kept apart.**
+  - Diagnostics on fixed states: exact regret on M2 (against
+    [tests/m2_oracle.py](../tests/m2_oracle.py)), and action-value gaps against the
+    M4 planner. The M4 planner is depth-limited with a learned leaf, so its gaps
+    are estimates and it can misrank actions.
+  - Outcome: paired win rate on fresh encounters, with a separate final test
+    cohort reserved. A 24-fight evaluation can't separate the models.
+  - Select checkpoints by paired fight outcomes, not validation loss
+    ([RESULTS.md](RESULTS.md#expectimax-planner-and-value-leaves) already found
+    validation loss misleads).
+- **Answer the Qwen question** from the M4 work, all arms under the same scorer and
+  label budget:
+  1. Numeric only; numeric plus pretrained Qwen; numeric plus shuffled Qwen
+     features. A Qwen-only arm must also remove the scorer's separate numeric
+     target-stat inputs.
+  2. Drop the scorer's `target_slot` so it is equivariant to enemy order.
+  3. Probe board facts (lowest-HP enemy, living count, active HP ≤ 10) on frozen
+     and fine-tuned Qwen, to see whether the backbone reads the board at all.
+  4. One generalisation test where raw vectors shouldn't win: cross-stage transfer
+     (M1B/M2/M3 to M4) or held-out ability descriptions.
+  5. Then base versus LoRA SFT at 0.5B and 1.5B on the same action interface,
+     which tests the training step directly.
+
+  Random-projection and random-init-Qwen arms are optional extensions. Randomise
+  the displayed action order in all training.
 - Pair seeds through [evaluation/seeds.py](../evaluation/seeds.py) as the repo
   already does.
 
@@ -222,22 +328,34 @@ current simulator.
    simulator fights through the same text interface and is graded against the
    planner. That shows how far to trust its combat labels before any money goes to
    the real game.
-   - **Frontier API (Opus and similar):** the strongest, and Opus has finished the game
-     (*unverified*). **Open:** check the provider's terms on training models with
-     its outputs; several restrict it.
-   - **Large open model on Modal (70B and up):** no terms problem. It exposes its
-     full probability over answers, so a student from the same model family can
-     learn the whole distribution (logit distillation), not only the chosen
-     action. Weaker; nobody knows whether it can finish the game.
+   - **Frontier API** (decision 9): the strongest, and Opus has finished the game
+     (*unverified*). Which provider and model is a cost analysis: run the same
+     pilot on each candidate (simulator fights graded against the planner, plus a
+     few Nautiloid escapes), log tokens in and out, cache hits and dollars, and
+     compare cost per good decision, not price per token. Thinking tokens are
+     billed as output and are likely the largest cost, so the effort setting is
+     part of the comparison. Its terms must allow training on its outputs
+     ([Licensing and terms](#licensing-and-terms)).
+   - **Large open model on Modal (70B and up):** the fallback if no frontier
+     provider's terms allow it. It exposes its full probability over answers, so a
+     student from the same model family can learn the whole distribution (logit
+     distillation), not only the chosen action. With candidate scoring that is one
+     distribution per decision; with the multi-token action language it is a
+     per-token, teacher-forced KL on the exact student prompt, which needs
+     matching tokenizers. Weaker; nobody knows whether it can finish the game.
 2. **The teacher plays the real game**, recorded in the student's format. Variety
    comes from many short runs (the opening chapter with different seeds, parties
-   and choices), not one long playthrough. Opening-chapter runs by Opus have taken
-   9–13 minutes and $1.46–4.34 each (*unverified*); 100 such runs would be about
-   $150–450 at those rates (*estimate*).
+   and choices), not one long playthrough. Opus runs from a new game to escaping the
+   Nautiloid have taken 9–13 minutes and $1.46–4.34 each (*unverified*); 100 such
+   runs would be about $150–450 at those rates (*estimate*). Measure a pilot
+   before budgeting anything longer.
 3. **Filter and relabel.**
    - Keep clean fights and steps that moved a quest forward.
-   - Reloads give pairs for free: a losing and a winning attempt from the same
-     save, usable for preference training (DPO).
+   - Reloads link attempts from the same save: useful trajectory comparisons.
+     Using them for action-level preference training (DPO) needs a shared
+     observation and action set at the point where the attempts diverge, and
+     accounting for dice and other later differences.
+   - Keep failed attempts too, as material for recovery labels.
    - Where the simulator can model a fight, the planner's choice replaces the
      teacher's.
 4. **Train the student** with SFT.
@@ -257,7 +375,8 @@ The cheaper path the owner asked for:
   task, keep those that made progress, fine-tune on them.
 - **Teacher on demand:** when the student is stuck (no progress for N steps, or a
   run of refused actions), the teacher plays a short stretch, and that stretch
-  becomes training data. You pay for the hard moments only.
+  becomes training data. You pay for the hard moments only. Sample ordinary
+  student states alongside the stuck ones, or the data covers only failure.
 
 The first real-game experiment is cheap: give the tool-equipped student the opening
 chapter and see how far it gets. That baseline decides how much teacher data is
@@ -284,9 +403,13 @@ in-game RL means hundreds of episodes, not millions.
 - Start with wiki lookup: cheap, reliable for rare facts, and fair play.
 - Try continued pretraining on BG3 text as an experiment: broad knowledge sticks
   well, but rare facts need many repetitions to memorise.
-- **Open:** check the wiki's licence, and Larian's fan-content line "Do not prompt
-  or train generative AI tools using Larian Studios IP", before training on game text or
-  publishing anything trained on game data.
+- **Hands-on pretraining with no IP risk:** a tiny transformer (about 1M–10M
+  parameters) trained from scratch on simulator combat trajectories or synthetic
+  combat descriptions, against a pretrained model of the same architecture,
+  evaluated on held-out ability descriptions. It runs on the Mac and anchors the
+  bottom of the size ladder.
+- Training on game or wiki text is private until the questions in
+  [Licensing and terms](#licensing-and-terms) are settled.
 
 ### 7. Experiments that measure what the model carries
 
@@ -299,6 +422,9 @@ Each design choice has a model-only counterpart worth testing:
 | Wiki lookup vs continued pretraining | Where knowledge should live in a small model |
 | Planner labels vs teacher labels vs both | Which teacher the student learns more from |
 | Feature ladder (section 1) | What a pretrained LLM adds over raw state |
+| Hit chance shown (as on hover) vs hidden | What the arithmetic costs a small model |
+| Tiny scratch transformer vs pretrained model of the same architecture | What pretraining contributes |
+| Base vs LoRA SFT at 0.5B and 1.5B | What the training step contributes |
 
 Comparing harness geometry against raw coordinates needs a simulator with
 coordinates, so it waits on the same freeze decision as option C.
@@ -327,8 +453,13 @@ fixes; they don't bound a trained specialist.
 
 *Estimates* from bytes per parameter:
 
-- Full fine-tune with AdamW in mixed precision takes about 16 bytes per parameter
-  plus activations: 0.5B fits (about 8 GB), 1.5B doesn't (about 24 GB).
+- Full fine-tune with AdamW in mixed precision takes about 16–18 bytes per
+  parameter before activations, depending on the setup. Qwen2.5-0.5B (0.49B) is
+  about 8–9 GB, tight on 12 GB once activations and the CUDA context (about
+  0.5–1 GB) are added: expect gradient checkpointing and a micro-batch of 1.
+  1.5B (about 24–27 GB) doesn't fit.
+- Treat every fit as a smoke test at the intended context length and micro-batch,
+  and measure throughput before budgeting cloud runs.
 - LoRA in bf16: 1.5B and 3B fit; 7B needs 4-bit QLoRA (weights about 4–5 GB).
 - During live play, BG3 and the policy share the 12 GB. A 1.5B model at bf16 is
   about 3 GB. Lower BG3's graphics settings, and collect and train at different
@@ -378,7 +509,8 @@ RunPod's page was updated 2026-12-15.
 
 - A 7B LoRA SFT run over about 50M tokens: 1–3 hours on one H100, about $5–15 on
   Modal.
-- A GRPO run: a few hours.
+- GRPO: unknown until measured. Multi-turn rollouts are much slower than SFT;
+  benchmark a short smoke run (about 50 steps) before projecting cost.
 - Planner labels on CPU: from the M4 latencies above, a million depth-1 labels is
   about 12 CPU-hours and depth-2 about 83, which parallelises across cores or
   cheap cloud CPUs.
@@ -388,72 +520,111 @@ smoke run before every large one, weights cached on a Volume, and every run stam
 with commit, image, GPU type and model revision. CI never needs cloud credentials,
 so cloud code stays a thin wrapper.
 
+## Licensing and terms
+
+Read from the documents themselves on 2026-12-22. This is our reading, not legal
+advice, and nobody has been asked.
+
+| Source | What it says | What it means here |
+|---|---|---|
+| Larian's general Fan Content Policy (updated 31 July 2025) | §4.5: "Do not prompt or train generative AI tools using Larian Studios IP"; it also bans extracting game audio "for any machine learning purposes" | It sends BG3 fan content to the separate BG3 Fan Content Terms, "not the terms of this Policy", so §4.5 doesn't bind BG3 directly. It still shows Larian's stance. |
+| BG3 Fan Content Terms (updated 31 July 2025) | No AI or machine-learning clause. Fan content means art, fiction, cosplay, videos and streams, and Larian-supported mods. No compensation beyond what Wizards of the Coast's policy allows; the rights end on a breach of the BG3 EULA | They don't say whether a trained model or a dataset is fan content. |
+| Wizards of the Coast Fan Content Policy (2017), incorporated by the BG3 terms | Fan content must be free; sponsorships, ads and donations are allowed; no paywalls | Anything published stays free. |
+| BG3 EULA | Not read yet | Read it (it ships with the game) before running the extender at scale or publishing anything; look for clauses on third-party software and automation. |
+| bg3.wiki | Text since 20 July 2024 is dual-licensed CC BY-SA 4.0 and CC BY-NC-SA 4.0; older text is CC BY-NC-SA 4.0 only; material owned by Larian or Wizards of the Coast is excluded; nothing on scraping or AI training | Lookup at play time is fine. A published dataset of wiki text carries attribution and the share-alike licence, and the NC text rules out commercial use. Whether weights trained on it are adapted material is unsettled. |
+| Frontier API terms | Anthropic's Commercial Terms (D.4): no using the Services "to build a competing product or service, including to train competing AI models". OpenAI's Terms of Use: no using Output "to develop models that compete with OpenAI". Gemini API terms: no using the Services "to develop models that compete with the Services". All three give the customer the outputs | Whether a small BG3-playing model competes is the provider's reading, not ours. Get the chosen provider's written agreement before training on its outputs, or take labels from an open model. |
+| Open-weight models | Qwen2.5 0.5B, 1.5B and 7B Instruct: Apache 2.0. Qwen2.5 3B: Qwen's research licence | Read the licence of every model on the size ladder before publishing weights. |
+
+*Proposed working rule:* play, record and train privately. Publish no weights or
+datasets containing game text or teacher outputs until the EULA is read and the
+permissions above are settled. Code and the simulator are unaffected.
+
 ## Work plan
 
 Under [AGENTS.md](../AGENTS.md), each item starts as exploration on an
 `explore/<name>` branch, or as outcome work once the owner confirms the outcome.
 New files need an inventory row in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-### On the Mac now
+Three gates (decision 8). A gate's work can start early only where it doesn't
+depend on what the previous gate is meant to find out.
+
+### Gate 1: the simulator ML loop, on the Mac
+
+Exit: the Qwen question answered with paired outcomes, and a student trained on
+teacher and planner labels compared in the simulator.
 
 1. **Regret grading and the feature ladder** (section 1). This answers the Qwen
    question and gives every later experiment a trustworthy measure.
-2. **Extend the schema to the full game:** dialogue, interaction, move-to,
-   inventory, journal and notes, plus the harness's perception and geometry
-   fields.
-3. **The trajectory format** (see [Records](#records)).
-4. **Tool layer, agent loop and recorder,** with the action grammar and
-   constrained decoding. Model backends: local (Ollama, MLX or llama.cpp), any
-   OpenAI-compatible endpoint, and a frontier API.
-5. **Put the simulator behind the combat tools and a fake game behind the rest,**
-   using a layered fake (a scripted game, then recorded traffic, then "unknown
-   op"). Render simulator states through the
-   schema, randomising fields the simulator doesn't model, so the student sees
-   game-shaped input from day one.
-6. **Rehearse teacher–student in the simulator:**
-   - the teacher plays simulator fights and is graded against the planner;
+2. **The training-step experiments:** the tiny scratch transformer against a
+   pretrained model of the same architecture, base versus LoRA SFT at 0.5B and
+   1.5B, and a GRPO smoke run (about 50 steps) to measure its cost.
+3. **Local hosting:** Ollama, MLX-LM or llama.cpp behind an OpenAI-compatible
+   server, with the action grammar for constrained decoding.
+4. **Rehearse teacher–student in the simulator:**
+   - the teacher plays simulator fights and is graded against the planner; the
+     same runs are the teacher cost pilot;
    - the student is trained with SFT on teacher labels and on planner labels;
    - a DAgger round with the planner on demand when the student blunders;
    - expert iteration on the student's own successes.
-7. **The Modal app:** `serve` (vLLM), `train` (the same script as on the 4070),
-   `evaluate` (fans out seeds), with the guardrails above.
-8. **A fight debrief** for simulator and game fights: grade (wipe, near-wipe,
-   costly, clean), unused actions and bonus actions at turn end, consumables
-   carried, first member down, fled and thin fights. The same diagnostics apply to
-   both.
-9. **A ledger of guesses about the engine,** each naming the live check that
+5. **A fight debrief** for simulator fights, reused for game fights later: grade
+   (wipe, near-wipe, costly, clean), unused actions and bonus actions at turn end,
+   consumables carried, first member down, fled and thin fights.
+6. **A ledger of guesses about the engine,** each naming the live check that
    settles it, and a first-session script with `--check` and `--dry-run` modes so a
    live session isn't wasted on a typo.
 
-### Needs the PC
+### Gate 2: a minimal live probe, on the PC
 
-1. **First live session**, read-only checks first:
+Exit: one human-played fight captured with H0 that replays through the pipeline,
+and the engine-guess ledger updated from what the session showed.
+
+1. **First live session,** read-only checks first:
    - does `Osi.UseSpell` roll dice, and do the ignore flags matter;
    - dice seeding and pause behaviour;
    - which events actually fire;
-   - both execution routes.
+   - whether hit chance can be read or recomputed (decision 7).
    Back up the saves.
-2. **A minimal harness:** observe, act, record.
-3. **Opening-chapter runs:** the tool-equipped student alone first (the baseline),
+2. **One human-played fight,** captured with the existing H0 collector.
+3. **One ability and End Turn** through the UI-first path; the script route is
+   probed separately ([How orders reach the game](#how-orders-reach-the-game)).
+
+### Gate 3: the full-game harness, designed from real captures
+
+1. **Extend the schema to the full game:** dialogue, interaction, move-to,
+   inventory, journal and notes, plus the harness's perception and geometry
+   fields and the [action results](#action-results).
+2. **The trajectory format** (see [Records](#records)).
+3. **Tool layer, agent loop and recorder,** with the action grammar and
+   constrained decoding. Model backends: local, any OpenAI-compatible endpoint,
+   and a frontier API.
+4. **Put the simulator behind the combat tools and a fake game behind the rest,**
+   using a layered fake (a scripted game, then recorded traffic, then "unknown
+   op"). Render simulator states through the schema, randomising fields the
+   simulator doesn't model, so the student sees game-shaped input.
+5. **The Modal app:** `serve` (vLLM), `train` (the same script as on the 4070),
+   `evaluate` (fans out seeds), with the guardrails above.
+6. **Opening-chapter runs:** the tool-equipped student alone first (the baseline),
    then teacher runs, the first student, and DAgger.
-4. Then Act 1's fights, Act 1, the full game.
+7. Then Act 1's fights, Act 1, the full game.
 
 ## Open questions
 
-1. **Platform:** Windows with Norbyte's Script Extender (proposed), or Linux
-   dual-boot with the game's native Linux build and bg3le?
-2. **Execution route:** script calls with the flags removed, UI input, or both.
-3. **Teacher:** a frontier API (check its terms on training with outputs) or a
-   large open model.
-4. **Hit chance:** the game shows it to a human on hover. Keep it hidden because
-   odds are the model's job (current default), or show it as something a player
-   sees?
-5. **Simulator freeze:** extend the simulator for option C and the geometry
-   experiment before real captures, or wait for them as the freeze says?
-6. **Difficulty and milestones:** which difficulty counts, whether reloads are
-   allowed, and what counts as beating each rung of the ladder.
-7. **Licensing:** Larian's fan-content line and the wiki's licence, before
-   training on game text or publishing models or data.
+1. **Execution route:** script calls with the flags removed, UI input, or both.
+   The sequence and evidence criteria are decided
+   ([How orders reach the game](#how-orders-reach-the-game)).
+2. **Which frontier teacher:** decided by the cost pilot, among providers whose
+   terms allow training on outputs (decision 9).
+3. **Simulator freeze:** extend the simulator for option C and the geometry
+   experiment before real captures, or wait for them as the freeze says (the
+   default under the gated sequence)?
+4. **Milestone values.** The structure is decided: the primary milestone is the
+   smallest tested checkpoint that clears a preset success threshold using the
+   same player-information tools, with difficulty, starts, reload allowance and
+   success criteria fixed in advance; planner-assisted and teacher-assisted runs
+   are reported separately. Open: the values.
+5. **Licensing:** what the BG3 EULA says, whether trained weights or datasets count
+   as fan content, and the teacher provider's agreement
+   ([Licensing and terms](#licensing-and-terms)).
 
 ## Risks
 
@@ -469,6 +640,9 @@ New files need an inventory row in [ARCHITECTURE.md](ARCHITECTURE.md).
   failure.
 - **Long-horizon play may need a larger model than hoped.** The size ladder
   measures it.
+- **Terms read differently from how we read them.** Larian or a provider may count
+  a trained model as covered where we don't. Mitigated by keeping weights and
+  data private until cleared.
 
 ## How to review
 

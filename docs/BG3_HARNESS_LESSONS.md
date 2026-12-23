@@ -444,6 +444,8 @@ tested offline; live sessions are for settling specific questions.
 
 ## Before publishing anything trained on game data
 
-Larian's fan-content guidelines include the line "Do not prompt or train generative
-AI tools using Larian Studios IP". Read it before publishing a model or dataset
-trained on game data.
+Larian's general fan-content policy says "Do not prompt or train generative AI
+tools using Larian Studios IP", but sends BG3 fan content to separate terms that
+have no AI clause. Read
+[Licensing and terms](SMALL_MODEL_PLAN.md#licensing-and-terms) before publishing a
+model or dataset trained on game data.
