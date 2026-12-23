@@ -10,9 +10,8 @@ come from the distribution helpers in `distributions.py`; costs from the ability
 cost table; legality and the automatic enemy policy from `legality.py`; turn order
 and refresh from the environment's `TurnManager` order and `turn_refresh`.
 
-New stages plug in by registering a factory (`register_transition_model`) that
-returns any object satisfying `TransitionModel`, i.e. their own outcome
-enumeration over their own state encoding. Planners depend only on the protocol.
+`transition_model` returns the roster model for M0–M4 and the table model for
+M5/M6; both satisfy `TransitionModel`, and planners depend only on the protocol.
 
 state_from_observation validates a live allied decision, same_encounter checks
 static encounter identity, status/ legal_actions match the environment, and
@@ -24,7 +23,6 @@ are omitted only when they refresh before use; do not omit persistent state.
 Verification uses scripted-RNG path enumeration in tests/test_transitions.py,
 sampling for large branches and an independent M2 oracle for search. M5/M6 use
 the independent environment replay oracle as described by tactical_transitions.
-The simulator is frozen: registry extensibility is not authorization for stages.
 
 """
 
@@ -442,23 +440,12 @@ class RosterTransitionModel:
         return out
 
 
-TransitionModelFactory = Callable[[str, np.ndarray], TransitionModel]
-_MODEL_FACTORIES: dict[str, TransitionModelFactory] = {
-    stage: RosterTransitionModel.from_observation for stage in ("m0", "m1a", "m1b", "m2", "m3", "m4")
-}
-
-
-def register_transition_model(stage: str, factory: TransitionModelFactory) -> None:
-    """Register a stage's own exact outcome enumeration for planners."""
-    _MODEL_FACTORIES[stage] = factory
-
-
 def transition_model(stage: str, observation: np.ndarray) -> TransitionModel:
     """Exact transition model for the encounter described by a live observation."""
-    if stage not in _MODEL_FACTORIES and stage in ("m5", "m6"):
-        from . import tactical_transitions  # noqa: F401  (registers M5/M6 on import)
-    try:
-        factory = _MODEL_FACTORIES[stage]
-    except KeyError as exc:
-        raise ValueError(f"No exact transition model registered for {stage}") from exc
-    return factory(stage, observation)
+    if stage in ("m0", "m1a", "m1b", "m2", "m3", "m4"):
+        return RosterTransitionModel.from_observation(stage, observation)
+    if stage in ("m5", "m6"):
+        from .table_tactical_transitions import TableTacticalTransitionModel
+
+        return TableTacticalTransitionModel.from_observation(stage, observation)
+    raise ValueError(f"No exact transition model for {stage}")

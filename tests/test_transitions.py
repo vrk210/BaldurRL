@@ -11,7 +11,6 @@ from combat.resources import Resource
 from combat.stages import make_env
 from combat.transitions import (
     Status,
-    register_transition_model,
     transition_model,
 )
 
@@ -94,12 +93,9 @@ def test_observation_round_trip_and_legality(stage):
             raise ValueError("M0 has no randomized encounter statistics")
 
 
-def test_registry_rejects_unknown_stage_and_accepts_plugins():
-    with pytest.raises(ValueError):
+def test_transition_model_rejects_unknown_stage():
+    with pytest.raises(ValueError, match="m99"):
         transition_model("m99", np.zeros(3))
-    sentinel = object()
-    register_transition_model("plugin_test", lambda stage, obs: sentinel)
-    assert transition_model("plugin_test", np.zeros(1)) is sentinel
 
 
 # ---------------------------------------------------------------- exhaustive checks
