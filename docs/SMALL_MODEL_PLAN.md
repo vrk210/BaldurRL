@@ -72,7 +72,12 @@ All **decided** by the owner on 2026-12-22 unless marked.
    recommends or automates a choice. If it ever says "best move: …", the wins
    become the harness's. Leaving out what the game itself rules illegal (greyed
    out or refused), and rejecting a stale command, are not filtering. Where
-   legality is unknown, the option stays, marked unknown.
+   legality is unknown, the option stays, marked unknown. This changes the v1
+   command contract, whose `use_ability` accepts only a verified `LEGAL`
+   candidate ([integration/commands.py](../integration/commands.py)): before the
+   first live model trial, the contract is revised so an `UNKNOWN` candidate can
+   be submitted and the game's refusal comes back as its result. v1 stays as it
+   is for Gate 2's human-played capture and single-ability check.
 2. **Division of labour.**
    - The **model** does every choice, plus the odds and arithmetic beyond what the
      game shows a player: expected damage, whether a kill is possible, how
@@ -209,8 +214,12 @@ a free-text reason, with:
 | `changes` | The state difference: HP, conditions, positions, deaths |
 | `moved_m`, `stopped`, `movement_left_m` | For moves: distance covered, why it stopped early, movement left |
 
-An order the game hasn't started within 3 s returns `NotStarted` and is never
-retried automatically; the model decides what to do next.
+Three seconds is an observation timeout, not a verdict. An order with no
+visible effect by then is `uncertain`, and the harness reconciles it (watches
+until the order either takes effect or provably can't, for example because the
+turn ended) before sending another game command, so a late cast is never
+credited to the next action. `NotStarted` is reported only with that evidence.
+Nothing is retried automatically; the model decides what to do next.
 
 JSON travels between the mod and the bridge. The model reads one compact line per
 result, for example `fire_bolt e12: hit (17 vs AC 13), 9 dmg, e12 4/13 HP; spent
@@ -310,7 +319,11 @@ current simulator.
   1. Numeric only; numeric plus pretrained Qwen; numeric plus shuffled Qwen
      features. A Qwen-only arm must also remove the scorer's separate numeric
      target-stat inputs.
-  2. Drop the scorer's `target_slot` so it is equivariant to enemy order.
+  2. Drop the scorer's `target_slot`, then test enemy-order equivariance end to
+     end: permute the enemy records, remap candidates and masks, and check the
+     scores match once the permutation is undone. The board encoder still reads
+     enemies in order, so dropping `target_slot` alone doesn't make it
+     equivariant.
   3. Probe board facts (lowest-HP enemy, living count, active HP ≤ 10) on frozen
      and fine-tuned Qwen, to see whether the backbone reads the board at all.
   4. One generalisation test where raw vectors shouldn't win: cross-stage transfer
@@ -319,7 +332,9 @@ current simulator.
      which tests the training step directly.
 
   Random-projection and random-init-Qwen arms are optional extensions. Randomise
-  the displayed action order in all training.
+  the displayed action order in all training, and check every training stage
+  converged: training loss falls, and each trained layer's weights move measurably
+  from where that stage started.
 - Pair seeds through [evaluation/seeds.py](../evaluation/seeds.py) as the repo
   already does.
 
@@ -403,10 +418,11 @@ in-game RL means hundreds of episodes, not millions.
 - Start with wiki lookup: cheap, reliable for rare facts, and fair play.
 - Try continued pretraining on BG3 text as an experiment: broad knowledge sticks
   well, but rare facts need many repetitions to memorise.
-- **Hands-on pretraining with no IP risk:** a tiny transformer (about 1M–10M
-  parameters) trained from scratch on simulator combat trajectories or synthetic
-  combat descriptions, against a pretrained model of the same architecture,
-  evaluated on held-out ability descriptions. It runs on the Mac and anchors the
+- **Hands-on pretraining with no IP risk:** one tiny transformer architecture
+  (about 1M–10M parameters), two arms with the same task fine-tuning: one starts
+  from random weights; the other is first pretrained by us, with next-token
+  prediction on simulator combat trajectories or synthetic combat descriptions.
+  Evaluated on held-out ability descriptions. It runs on the Mac and anchors the
   bottom of the size ladder.
 - Training on game or wiki text is private until the questions in
   [Licensing and terms](#licensing-and-terms) are settled.
@@ -423,7 +439,7 @@ Each design choice has a model-only counterpart worth testing:
 | Planner labels vs teacher labels vs both | Which teacher the student learns more from |
 | Feature ladder (section 1) | What a pretrained LLM adds over raw state |
 | Hit chance shown (as on hover) vs hidden | What the arithmetic costs a small model |
-| Tiny scratch transformer vs pretrained model of the same architecture | What pretraining contributes |
+| Tiny transformer from random weights vs the same one pretrained by us | What pretraining contributes |
 | Base vs LoRA SFT at 0.5B and 1.5B | What the training step contributes |
 
 Comparing harness geometry against raw coordinates needs a simulator with
@@ -555,8 +571,8 @@ teacher and planner labels compared in the simulator.
 
 1. **Regret grading and the feature ladder** (section 1). This answers the Qwen
    question and gives every later experiment a trustworthy measure.
-2. **The training-step experiments:** the tiny scratch transformer against a
-   pretrained model of the same architecture, base versus LoRA SFT at 0.5B and
+2. **The training-step experiments:** the tiny transformer from random weights
+   against the same one pretrained by us (section 6), base versus LoRA SFT at 0.5B and
    1.5B, and a GRPO smoke run (about 50 steps, KL-anchored to the SFT model) to
    measure its cost.
 3. **Local hosting:** Ollama, MLX-LM or llama.cpp behind an OpenAI-compatible
@@ -588,6 +604,17 @@ and the engine-guess ledger updated from what the session showed.
 2. **One human-played fight,** captured with the existing H0 collector.
 3. **One ability and End Turn** through the UI-first path; the script route is
    probed separately ([How orders reach the game](#how-orders-reach-the-game)).
+
+The passive capture (items 1–2) needs only the PC, so it can start whenever
+Windows is available, alongside Gate 1.
+
+### Between Gates 2 and 3: a narrow live comparison
+
+Once one encounter replays and the basic UI commands work, and the command
+contract accepts `UNKNOWN` candidates (decision 1): run Gate 1's base and SFT
+checkpoints on the same repeatable starts (saves), with the same tools and no
+teacher handoff. The result shows which full-game schema and tool work is worth
+doing first.
 
 ### Gate 3: the full-game harness, designed from real captures
 
