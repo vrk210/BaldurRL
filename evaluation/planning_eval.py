@@ -39,10 +39,15 @@ def make_leaf(stage: str, spec: str):
 
 def make_policy(stage: str, name: str, *, model: str | None = None, leaf: str | None = None,
                 depth: int | None = 1, always_search: bool = False, node_budget: int | None = None,
-                afterstate_leaf: str | None = None, decision_horizon: int | None = None) -> Policy:
+                afterstate_leaf: str | None = None, decision_horizon: int | None = None,
+                agent_seed: int | None = None) -> Policy:
     """Build a policy; ``heuristic:<variant>`` selects a named M5/M6 heuristic variant."""
     from agents.heuristic_agent import M4ThreatAwareAgent, make_heuristic_agent
 
+    if name == "random":
+        from agents.random_agent import RandomAgent
+
+        return RandomAgent(seed=agent_seed)
     if name == "heuristic":
         return make_heuristic_agent(stage)
     if name.startswith("heuristic:"):
@@ -145,13 +150,14 @@ def main() -> None:
     parser.add_argument("--name", required=True)
     parser.add_argument("--stage", default="m4")
     parser.add_argument("--policy", required=True,
-                        help="heuristic, heuristic:<variant>, threat, ppo, or expectimax")
+                        help="random, heuristic, heuristic:<variant>, threat, ppo, or expectimax")
     parser.add_argument("--model")
     parser.add_argument("--leaf")
     parser.add_argument("--afterstate-leaf")
     parser.add_argument("--decision-horizon", type=int, default=None)
     parser.add_argument("--depth", type=int, default=1)
     parser.add_argument("--node-budget", type=int, default=None)
+    parser.add_argument("--agent-seed", type=int, default=0)
     parser.add_argument("--seed-start", type=int, required=True)
     parser.add_argument("--episodes", type=int, required=True)
     parser.add_argument("--final-test", action="store_true",
@@ -160,7 +166,8 @@ def main() -> None:
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
     spec = dict(name=args.policy, model=args.model, leaf=args.leaf, depth=args.depth, node_budget=args.node_budget,
-                afterstate_leaf=args.afterstate_leaf, decision_horizon=args.decision_horizon)
+                afterstate_leaf=args.afterstate_leaf, decision_horizon=args.decision_horizon,
+                agent_seed=args.agent_seed)
     seeds = list(range(args.seed_start, args.seed_start + args.episodes))
     try:
         require_not_frozen(range(args.seed_start, args.seed_start + args.episodes), final_test=args.final_test)
