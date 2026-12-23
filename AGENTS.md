@@ -63,8 +63,11 @@ Each fact has one home. Read it before changing what it covers.
 - `docs/GAME_KNOWLEDGE.md`: facts and hypotheses about the game, each with its
   evidence label.
 - `docs/SMALL_MODEL_PLAN.md`: the plan for the small-model agent: decisions
-  with their status, open questions and gates. The one document that describes
-  intended rather than current behavior; update it when a decision changes.
+  with their status, open questions and gates. It describes intended rather
+  than current behavior; update it when a decision changes.
+- `docs/GATE1_PLAN.md`: temporary coding brief for Gate 1's decision grader
+  and tiny-pretraining pilot; intended behavior. Delete it once both have
+  landed or been archived.
 - `docs/RESULTS.md`: the cache. It holds the numbers that current decisions
   rest on, each citing its history entry.
 - `HISTORY.md` on the orphan `history` branch: the experiment history, one entry
@@ -206,8 +209,8 @@ the owner hands a task the history entry it rests on.
   Markdown files, such as rules, plans or notes, needs no PR or review: run
   `python scripts/check_repository.py`, then commit straight to `main`.
 - State each fact and caveat once, in its home, and link to it elsewhere.
-- Describe only the current system; `docs/SMALL_MODEL_PLAN.md` alone describes
-  intended behavior.
+- Describe only the current system; `docs/SMALL_MODEL_PLAN.md` and
+  `docs/GATE1_PLAN.md` alone describe intended behavior.
 
 ## Review, then PR
 
