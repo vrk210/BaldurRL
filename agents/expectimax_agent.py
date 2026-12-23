@@ -18,26 +18,13 @@ With `node_budget`, a search that would expand more decision nodes than the
 budget is abandoned and the next shallower depth is used instead (depth 1 is
 never budgeted), so deeper search is spent only where it is affordable.
 
-With `afterstate_value`, an `END_TURN` that would use the last unit of depth is
-not expanded through the automatic phase. Instead it is scored by the
-afterstate value of the state in which the turn ends (Sutton & Barto 6.8): the
-search covers the controlled turn's own decisions and dice exactly, and a
-learned function scores the hand-over. This avoids enumerating long enemy
-phases, which dominate cost on M5/M6.
-
-`decision_horizon=1` limits the search to the next controlled decision: each
-legal action's exact outcomes are scored by `leaf_value` (ongoing states) or
-exactly (terminal states), and `END_TURN` by `afterstate_value`. On M5/M6 a
-whole turn can branch into hundreds of thousands of nodes (one three-target
-Cleave alone has hundreds of outcomes), so the one-decision horizon keeps the
-cost bounded by the root's outcomes.
 The agent contains no combat rules; all dynamics come from `combat.transitions`.
 
 Search keys transpositions by (state, remaining depth), backs values up after
 batched leaf scoring and breaks ties within 1e-12 by lowest action index. Cache
-state is cleared at turn/encounter boundaries. always_search=True supplies a
-root value even for forced decisions; last_diagnostics is the current decision,
-not a guarantee of good play. An epsilon wrapper must clear it on random choices.
+state is cleared at turn/encounter boundaries. Forced (single-action) decisions
+are not searched; last_diagnostics is the current decision, not a guarantee of
+good play.
 
 The supported exact model is RosterTransitionModel for M0–M4 and the table
 model for M5/M6. The replay oracle and tests/m2_oracle.py independently verify
@@ -83,16 +70,11 @@ class _SearchStats:
 
 
 _TIE_TOLERANCE = 1e-12
-_AFTER = "after"
-"""Depth marker for afterstate-scored END_TURN children."""
+_MAX_CACHE_ENTRIES = 3_000_000
 
 
 class ExpectimaxAgent:
-    """Maximize exact expected win probability to a fixed turn depth.
-
-    `always_search=True` also searches forced (single-action) decisions so that
-    diagnostics carry a root value, e.g. for value-function training targets.
-    """
+    """Maximize exact expected win probability to a fixed turn depth."""
 
     def __init__(
         self,
@@ -100,18 +82,12 @@ class ExpectimaxAgent:
         *,
         depth: int | None = 1,
         leaf_value: LeafValue | None = None,
-        always_search: bool = False,
         node_budget: int | None = None,
-        max_cache_entries: int = 3_000_000,
-        afterstate_value: LeafValue | None = None,
-        decision_horizon: int | None = None,
     ) -> None:
         if depth is not None and (isinstance(depth, bool) or not isinstance(depth, int) or depth < 1):
             raise ValueError("depth must be a positive integer or None")
-        if depth is not None and leaf_value is None and afterstate_value is None:
+        if depth is not None and leaf_value is None:
             raise ValueError("A depth-limited search requires a leaf value")
-        if afterstate_value is not None and depth is None:
-            raise ValueError("An afterstate value requires a finite depth")
         env = make_env(stage)
         self.action_count = env.action_space.n
         self.observation_shape = env.observation_space.shape
@@ -119,17 +95,9 @@ class ExpectimaxAgent:
         self.stage = stage
         self.depth = depth
         self.leaf_value = leaf_value
-        self.always_search = always_search
-        self.afterstate_value = afterstate_value
-        if decision_horizon not in (None, 1):
-            raise ValueError("Only decision_horizon=1 is supported")
-        if decision_horizon == 1 and (leaf_value is None or afterstate_value is None or depth != 1):
-            raise ValueError("decision_horizon=1 needs depth=1, a leaf value, and an afterstate value")
-        self.decision_horizon = decision_horizon
         if node_budget is not None and (depth is None or node_budget < 1):
             raise ValueError("node_budget requires a finite depth and a positive budget")
         self.node_budget = node_budget
-        self.max_cache_entries = max_cache_entries
         self._model: TransitionModel | None = None
         self._values: dict[tuple[State, int | None], float] = {}
         self._turn_ended = False
@@ -150,18 +118,11 @@ class ExpectimaxAgent:
         if tuple(int(a) for a in legal) != model.legal_actions(root):
             raise ValueError("Action mask disagrees with the exact transition model")
         # Entries never outlive a controlled turn: the next turn's root depth differs.
-        if self._turn_ended or len(self._values) > self.max_cache_entries:
+        if self._turn_ended or len(self._values) > _MAX_CACHE_ENTRIES:
             self._values = {}
-        if legal.size == 1 and not self.always_search:
+        if legal.size == 1:
             choice = int(legal[0])
             self.last_diagnostics = ExpectimaxDiagnostics((), float("nan"), 0, 0, perf_counter() - started)
-        elif self.decision_horizon == 1:
-            q_values, stats = self.one_decision_values(root)
-            best = max(q for _, q in q_values)
-            choice = next(action for action, q in q_values if q >= best - _TIE_TOLERANCE)
-            self.last_diagnostics = ExpectimaxDiagnostics(
-                q_values, best, stats.expanded, stats.leaves, perf_counter() - started, 0
-            )
         else:
             q_values, stats = self.action_values(root)
             best = max(q for _, q in q_values)
@@ -207,43 +168,6 @@ class ExpectimaxAgent:
         )
         return q_values, stats
 
-    def one_decision_values(self, root: State) -> tuple[tuple[tuple[int, float], ...], _SearchStats]:
-        """Exact-chance Q-values over the next decision only (see `decision_horizon`)."""
-        model = self._model
-        if model is None:
-            raise RuntimeError("Call model_for(observation) first")
-        stats = _SearchStats(expanded=1)
-        plans: list[tuple[int, object]] = []
-        ongoing: dict[State, None] = {}
-        for action in model.legal_actions(root):
-            if model.ends_turn(action):
-                plans.append((action, None))
-                continue
-            outcomes = model.outcomes(root, action)
-            for _, child in outcomes:
-                if model.status(child) is Status.ONGOING:
-                    ongoing[child] = None
-            plans.append((action, outcomes))
-        states = list(ongoing)
-        values: dict[State, float] = {}
-        if states:
-            leaf = np.asarray(self.leaf_value(model.observations(states)), dtype=np.float64).reshape(-1)
-            values = dict(zip(states, leaf.tolist()))
-        after = float(np.asarray(self.afterstate_value(model.observations([root]))).reshape(-1)[0])
-        stats.leaves = len(states) + 1
-
-        def score(child: State) -> float:
-            status = model.status(child)
-            if status is Status.ONGOING:
-                return values[child]
-            return 1.0 if status is Status.WIN else 0.0
-
-        q_values = tuple(
-            (action, after if outcomes is None else sum(p * score(child) for p, child in outcomes))
-            for action, outcomes in plans
-        )
-        return q_values, stats
-
     def _search(
         self, model: TransitionModel, root: State, depth: int | None, stats: _SearchStats, budget: int | None = None
     ) -> list:
@@ -251,7 +175,6 @@ class ExpectimaxAgent:
         expanded: dict[tuple[State, int | None], list] = {}
         post_order: list[tuple[tuple[State, int | None], list]] = []
         leaves: dict[State, None] = {}
-        afterstates: dict[State, None] = {}
 
         def expand(state: State, remaining: int | None) -> None:
             key = (state, remaining)
@@ -273,9 +196,6 @@ class ExpectimaxAgent:
             post_order.append((key, actions))
 
         def child(state: State, remaining: int | None, action: int) -> tuple:
-            if self.afterstate_value is not None and remaining == 1 and model.ends_turn(action):
-                afterstates[state] = None
-                return action, ((1.0, state, _AFTER),)
             # Depth counts turns: a successor consumes one when the acting ally's turn is over,
             # whether by END_TURN or by its own death passing play on (M6 opportunity attacks).
             children = []
@@ -296,27 +216,16 @@ class ExpectimaxAgent:
 
         if leaves:
             states = list(leaves)
-            if self.leaf_value is None:
-                raise RuntimeError("Leaf reached without a leaf value")
             leaf_values = np.asarray(self.leaf_value(model.observations(states)), dtype=np.float64).reshape(-1)
             if leaf_values.shape != (len(states),):
                 raise ValueError("Leaf value must return one value per observation")
             for state, value in zip(states, leaf_values):
                 values[(state, 0)] = float(value)
-        pending = [state for state in afterstates if (state, _AFTER) not in values]
-        if pending:
-            after_values = np.asarray(
-                self.afterstate_value(model.observations(pending)), dtype=np.float64
-            ).reshape(-1)
-            if after_values.shape != (len(pending),):
-                raise ValueError("Afterstate value must return one value per observation")
-            for state, value in zip(pending, after_values):
-                values[(state, _AFTER)] = float(value)
         for key, actions in post_order:
             values[key] = max(
                 sum(p * values[(child, child_depth)] for p, child, child_depth in outcomes)
                 for _, outcomes in actions
             )
         stats.expanded += len(post_order)
-        stats.leaves += len(leaves) + len(pending)
+        stats.leaves += len(leaves)
         return root_actions

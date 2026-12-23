@@ -23,7 +23,7 @@ from evaluation.seeds import require_not_frozen
 
 
 def make_leaf(stage: str, spec: str):
-    from agents.value_functions import EnsembleValue, MLPValue, RaceValue
+    from agents.value_functions import MLPValue, RaceValue
 
     if spec == "race":
         return RaceValue(stage)
@@ -32,15 +32,11 @@ def make_leaf(stage: str, spec: str):
         return RaceValue(stage, scale=scale, bias=bias)
     if spec.startswith("mlp:"):
         return MLPValue.load(spec[4:])
-    if spec.startswith("ens:"):
-        return EnsembleValue([MLPValue.load(path) for path in spec[4:].split(",")])
     raise ValueError(f"Unknown leaf specification {spec!r}")
 
 
 def make_policy(stage: str, name: str, *, model: str | None = None, leaf: str | None = None,
-                depth: int | None = 1, always_search: bool = False, node_budget: int | None = None,
-                afterstate_leaf: str | None = None, decision_horizon: int | None = None,
-                agent_seed: int | None = None) -> Policy:
+                depth: int | None = 1, node_budget: int | None = None, agent_seed: int | None = None) -> Policy:
     """Build a policy; ``heuristic:<variant>`` selects a named M5/M6 heuristic variant."""
     from agents.heuristic_agent import M4ThreatAwareAgent, make_heuristic_agent
 
@@ -61,15 +57,12 @@ def make_policy(stage: str, name: str, *, model: str | None = None, leaf: str | 
         from evaluation.evaluate import SB3Policy
 
         torch.set_num_threads(1)
-        return SB3Policy(MaskablePPO.load(model, device="cpu"), deterministic=True)
+        return SB3Policy(MaskablePPO.load(model, device="cpu"))
     if name == "expectimax":
         from agents.expectimax_agent import ExpectimaxAgent
 
         leaf_value = make_leaf(stage, leaf) if leaf is not None else None
-        after_value = make_leaf(stage, afterstate_leaf) if afterstate_leaf is not None else None
-        return ExpectimaxAgent(stage, depth=depth, leaf_value=leaf_value, always_search=always_search,
-                               node_budget=node_budget, afterstate_value=after_value,
-                               decision_horizon=decision_horizon)
+        return ExpectimaxAgent(stage, depth=depth, leaf_value=leaf_value, node_budget=node_budget)
     raise ValueError(f"Unknown policy {name!r}")
 
 
@@ -134,8 +127,8 @@ def _merge_counts(counts) -> dict[str, int]:
     return dict(sorted(merged.items()))
 
 
-def evaluate_parallel(stage: str, spec: dict, seeds: list[int], workers: int, chunks: int | None = None) -> list[dict]:
-    chunks = chunks or max(1, workers * 4)
+def evaluate_parallel(stage: str, spec: dict, seeds: list[int], workers: int) -> list[dict]:
+    chunks = max(1, workers * 4)
     parts = [list(part) for part in np.array_split(np.array(seeds), chunks) if len(part)]
     parts = [[int(seed) for seed in part] for part in parts]
     if workers <= 1:
@@ -153,8 +146,6 @@ def main() -> None:
                         help="random, heuristic, heuristic:<variant>, threat, ppo, or expectimax")
     parser.add_argument("--model")
     parser.add_argument("--leaf")
-    parser.add_argument("--afterstate-leaf")
-    parser.add_argument("--decision-horizon", type=int, default=None)
     parser.add_argument("--depth", type=int, default=1)
     parser.add_argument("--node-budget", type=int, default=None)
     parser.add_argument("--agent-seed", type=int, default=0)
@@ -166,7 +157,6 @@ def main() -> None:
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
     spec = dict(name=args.policy, model=args.model, leaf=args.leaf, depth=args.depth, node_budget=args.node_budget,
-                afterstate_leaf=args.afterstate_leaf, decision_horizon=args.decision_horizon,
                 agent_seed=args.agent_seed)
     seeds = list(range(args.seed_start, args.seed_start + args.episodes))
     try:

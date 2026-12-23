@@ -2,33 +2,6 @@
 
 ## Boundary and data flow
 
-```text
-BG3
- │
- ├── Osiris events / queries
- ├── Script Extender / ECS
- └── Script Extender IO
-        │
-        ▼
- Observation Harness
-        │
-        ├── GameSnapshot stream
-        └── GameEvent stream
-        │
-        ▼
- Python integration layer
-        │
-        ▼
- Observation Adapter
-        │
-        ├── M0 vector
-        ├── M1 vector
-        └── future richer vectors
-        │
-        ▼
- Agent
-```
-
 The harness captures rich semantic facts from the real game. It does **not** emit M0's seven-value PPO observation or infer simulator resources. An observation adapter will later choose what each policy sees and map raw BG3 IDs to policy concepts. Preserve entity, ability, and resource IDs supplied by BG3 until that boundary. Unknown facts remain `None`, an empty tuple when enumeration is incomplete, or `Legality.UNKNOWN`; do not fill them with simulator presets. The current `evaluation/evaluate.py` JSONL trace is a separate simulator format with flat vectors, masks, and diagnostic `info`.
 
 `integration/schema.py` is a platform-neutral contract, independent of Gymnasium and the simulator. `GameSnapshot` answers **what is true now**; `GameEvent` answers **what just happened**. A snapshot contains no event history. Both carry `schema_version = 1` and a collector-assigned `sequence`. The collector increases sequence across its emitted records within one session directory; timestamp milliseconds are optional. `to_dict()` emits JSON-compatible primitives and arrays, with enum values as lowercase strings and unknown values as JSON `null`.
@@ -36,25 +9,6 @@ The harness captures rich semantic facts from the real game. It does **not** emi
 `CombatSnapshot.participant_ids` may be empty until participant enumeration works. `EntitySnapshot.armor_class`, `alive`, and `position` may remain unknown if unavailable at capture time. `AbilitySnapshot.visible` does not assert usability. A candidate decision describes ability and target intent; `LEGAL` means a source establishes current legality, `ILLEGAL` means a source establishes rejection, and `UNKNOWN` means available evidence is insufficient. `legality_source` and `legality_reason` preserve that evidence. Ability ownership plus apparent resources do not reconstruct BG3 UI legality in general: target validity, range, line of sight, status, and other conditions can matter. Do not label such a candidate legal solely from ownership and resources.
 
 The schema is designed so a future demonstration record can be assembled as `snapshot_before + candidate/legal decisions + human chosen action + outcome events + snapshot_after`. This can support behavior cloning, DAgger-style human correction, and simulator/BG3 validation later. The Python tools for the [passive H0 collector](../bg3/h0/README.md) do not assemble demonstrations or verify live event semantics.
-
-## Simulator concept to integration field
-
-`VERIFIED_API` means the linked API is documented, not that the proposed collector mapping has been observed live. `LIVE_VERIFY_*` and `TODO_VERIFY` retain the unresolved work.
-
-| Current BaldurRL concept | Integration-schema field | Potential BG3 source | Status |
-| --- | --- | --- | --- |
-| `Character.hp`, `Character.max_hp` | `EntitySnapshot.hp`, `EntitySnapshot.max_hp` | [GetHitpoints](https://docs.baldursgate3.game/index.php?title=GetHitpoints), [GetMaxHitpoints](https://docs.baldursgate3.game/index.php?title=GetMaxHitpoints) | VERIFIED_API |
-| Environment combat/turn state | `CombatSnapshot.combat_id`, `round_number`, `active_entity_id` | [CombatStarted](https://docs.baldursgate3.game/index.php?title=CombatStarted), [CombatEnded](https://docs.baldursgate3.game/index.php?title=CombatEnded), [EnteredCombat](https://docs.baldursgate3.game/index.php?title=EnteredCombat), [TurnStarted](https://docs.baldursgate3.game/index.php?title=TurnStarted), [TurnEnded](https://docs.baldursgate3.game/index.php?title=TurnEnded), [CombatRoundStarted](https://docs.baldursgate3.game/index.php?title=CombatRoundStarted), [CombatGetActiveEntity](https://docs.baldursgate3.game/index.php?title=CombatGetActiveEntity) | VERIFIED_API |
-| Fixed melee range (simulator) | `EntitySnapshot.position` | [GetPosition](https://docs.baldursgate3.game/index.php?title=GetPosition), [GetDistanceTo](https://docs.baldursgate3.game/index.php?title=GetDistanceTo) | VERIFIED_API |
-| `ResourcePool` counts | `ResourceValue` | [GetActionResourceValuePersonal](https://docs.baldursgate3.game/index.php?title=GetActionResourceValuePersonal), [Script Extender ActionResources component](https://github.com/Norbyte/bg3se/blob/main/Docs/API.md) | VERIFIED_API / LIVE_VERIFY_IDENTIFIERS |
-| `Character.known_abilities` | `EntitySnapshot.abilities` | [HasSpell](https://docs.baldursgate3.game/index.php?title=HasSpell), [CanShowSpellForCharacter](https://docs.baldursgate3.game/index.php?title=CanShowSpellForCharacter), [Script Extender SpellBook.Spells](https://github.com/Norbyte/bg3se/blob/main/Docs/API.md) | VERIFIED_API / LIVE_VERIFY_STRUCTURE |
-| Human chosen action | `GameEvent` `ABILITY_USED*` | [UsingSpell](https://docs.baldursgate3.game/index.php?title=UsingSpell), [UsingSpellOnTarget](https://docs.baldursgate3.game/index.php?title=UsingSpellOnTarget), [UsingSpellAtPosition](https://docs.baldursgate3.game/index.php?title=UsingSpellAtPosition) | VERIFIED_API |
-| Attack result | `GameEvent` `DAMAGE` / `MISS` / `CRITICAL_HIT` | [AttackedBy](https://docs.baldursgate3.game/index.php?title=AttackedBy), [MissedBy](https://docs.baldursgate3.game/index.php?title=MissedBy), [CriticalHitBy](https://docs.baldursgate3.game/index.php?title=CriticalHitBy), [Died](https://docs.baldursgate3.game/index.php?title=Died) | VERIFIED_API |
-| Decision to outcome association | `GameEvent.story_action_id` | StoryActionID exposed by [spell-use](https://docs.baldursgate3.game/index.php?title=UsingSpellOnTarget) and [combat-result](https://docs.baldursgate3.game/index.php?title=AttackedBy) events | VERIFIED_API_FIELD / LIVE_VERIFY_CORRELATION_RELIABILITY |
-| `Character.armor_class` | `EntitySnapshot.armor_class` | Script Extender ECS/stats | TODO_VERIFY |
-| Environment action mask | `DecisionCandidate.legality` | Known ability, resource availability, [CanCastSpellOnEnemyInSameCombat](https://docs.baldursgate3.game/index.php?title=CanCastSpellOnEnemyInSameCombat), future target/range/LOS checks | PARTIAL / TODO_VERIFY |
-
-The APIs expose StoryActionID, but actual event ordering and correlation in our encounters still require live verification. No exact Action, Bonus Action, Second Wind, Action Surge, or basic attack identifier is assumed here. Do not claim an armor-class ECS property before inspecting a live entity.
 
 ## First file bridge
 
@@ -97,13 +51,13 @@ Each `.json` file contains one top-level record. The existing v1 `GameSnapshot.t
 
 The IDs above are **synthetic test IDs**, not discovered BG3 IDs. `integration.serialization.parse_record()` rejects unsupported versions, unknown types and fields, and malformed nested values. Optional facts may be omitted or `null`; omitted collections default to empty arrays. Required fields are `record_type`, `schema_version`, and positive integer `sequence`, plus `kind` for events. Nested entities require `entity_id`; resources require `resource_id` and `amount`; abilities require `ability_id`; candidates require `ability_id`, `target_kind`, and `legality`. Enum values are lowercase strings. Schema v1 uses no simulator defaults.
 
-The passive Lua producer in [bg3/h0](../bg3/h0/README.md) chooses increasing sequences, populates `schema_version` and `record_type`, and stages one JSON document per record. `python -m integration.publish` validates completion markers and atomically publishes `.json` files for this reader. Each collector session has its own directory and sequence namespace. It does not need PPO, Gymnasium, reward, or observation encoding.
+The passive Lua producer in [bg3/h0](../bg3/h0/README.md) chooses increasing sequences, populates `schema_version` and `record_type`, and stages one JSON document per record. `python -m integration.publish` validates completion markers and atomically publishes `.json` files for this reader. It does not need PPO, Gymnasium, reward, or observation encoding.
 
 ### Python use
 
 ```text
-python -m integration.mock_h0 /tmp/baldurrl-h0
-python -m integration.inspect_records /tmp/baldurrl-h0
+python -m integration.mock_h0 runs/h0-mock
+python -m integration.inspect_records runs/h0-mock
 ```
 
 One record directory represents one collector session / sequence namespace. For H0, a restarted collector should start a new output directory rather than reuse sequence IDs in an existing directory. `RecordDirectoryReader(directory).read_all()` returns all available records sorted by embedded sequence, and `validate_all()` reports gaps from sequence 1. Duplicate IDs and invalid JSON or schema records raise errors naming the offending file. Record files are treated as immutable after a successful read.
@@ -133,8 +87,7 @@ sessions/<session-id>/
     acknowledgements/    # <command_id>.1.json, .2.json, and .observation.json
 ```
 
-`CommandSession(session_directory)` creates these three directories. Use a fresh
-session when restarting a collector rather than reusing its sequence IDs.
+`CommandSession(session_directory)` creates these three directories.
 Observation sequences continue to include events; command IDs and per-command
 acknowledgement sequences do not consume collector sequence numbers.
 
@@ -317,8 +270,8 @@ intake; this Python lock does not freeze BG3 or cover an independent Lua writer.
 ### Synthetic CLI demonstration
 
 ```text
-python -m integration.mock_executor /tmp/baldurrl-command-session-001
-python -m integration.inspect_records /tmp/baldurrl-command-session-001/records
+python -m integration.mock_executor runs/mock-session
+python -m integration.inspect_records runs/mock-session/records
 ```
 
 Use a fresh empty session tree for each demo. The CLI writes a synthetic
@@ -335,13 +288,8 @@ confirmation is clearly labeled and is not evidence of actual game execution.
 ## Windows verification and future execution path
 
 [The H0 runbook](../bg3/h0/README.md#first-windows-session) is the Windows
-procedure: installation, static preflight, session capture and archival,
-read-only actor probes, bounded encounter-trial analysis, and the live checklist
-of entity, resource, ability, ordering, legality and file-bridge checks. These
-tools keep to this v1 contract; they don't establish live legality or execute
-actions. Unknown facts stay unknown until those checks establish their meaning,
-and offline success doesn't establish game behavior. Real traces should become
-conformance fixtures for the simulator mechanics they cover.
+procedure, including the live checklist. Real traces should become conformance
+fixtures for the simulator mechanics they cover.
 
 Decision (2026-10-09): the first execution experiment uses the normal client
 UI. Script Extender client keyboard injection is used where it reproduces the

@@ -159,8 +159,8 @@ def test_planner_reusing_its_model_rejects_fractional_hp():
     obs, _ = env.reset(seed=210005)
     mask = env.action_masks()
     value = lambda observations: np.full(len(observations), 0.5)  # noqa: E731
-    agent = ExpectimaxAgent('m5', depth=1, leaf_value=value, afterstate_value=value, decision_horizon=1)
-    agent.choose_action(obs, mask)
+    agent = ExpectimaxAgent('m5', depth=1, leaf_value=value)
+    agent.model_for(obs)
     later = obs.copy()
     later[list(env.observation_fields).index(f'ally_{int(obs[0])}_hp')] = 2.5
     with pytest.raises(ValueError, match='Invalid m5 decision observation'):
