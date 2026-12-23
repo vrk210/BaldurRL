@@ -1,7 +1,7 @@
 """Explicit version-one JSON parsing for passive BG3 observations.
 
-`strict_json_loads` is the strict JSON parser that protocol records and trial
-files are read with.
+`strict_json_loads` is the strict JSON parser that records, protocol records and
+trial files are read with.
 """
 
 import json
@@ -31,7 +31,7 @@ def _invalid_constant(value: str) -> None:
     raise ValueError(f"Nonstandard JSON constant {value}")
 
 
-def strict_json_loads(text: str) -> Any:
+def strict_json_loads(text: str | bytes) -> Any:
     """Parse JSON, rejecting duplicate fields and the NaN/Infinity literals."""
     return json.loads(text, object_pairs_hook=_unique_object, parse_constant=_invalid_constant)
 

@@ -10,7 +10,7 @@ from integration.reader import RecordDirectoryReader
 
 def staged(source, payload=None):
     payload = payload or {"record_type": "event", "schema_version": 1, "sequence": 1, "kind": "died"}
-    body = (json.dumps(payload) + "\n").encode()
+    body = payload if isinstance(payload, bytes) else (json.dumps(payload) + "\n").encode()
     source.mkdir(exist_ok=True)
     (source / "record-00000001.pending").write_bytes(body)
     (source / "record-00000001.ready").write_bytes(f"{len(body)}\n".encode())
@@ -46,7 +46,7 @@ def test_atomic_publication_and_idempotence(tmp_path, monkeypatch):
     assert len(list(destination.iterdir())) == 1
 
 
-@pytest.mark.parametrize("failure", ["length", "schema", "sequence", "conflict", "json"])
+@pytest.mark.parametrize("failure", ["length", "schema", "sequence", "conflict", "json", "duplicate"])
 def test_rejects_marked_corruption_and_conflicting_records(tmp_path, failure):
     source, destination = tmp_path / "staging", tmp_path / "records"
     body = staged(source)
@@ -56,12 +56,15 @@ def test_rejects_marked_corruption_and_conflicting_records(tmp_path, failure):
         staged(source, {"record_type": "event", "schema_version": 2, "sequence": 1, "kind": "died"})
     elif failure == "sequence":
         staged(source, {"record_type": "event", "schema_version": 1, "sequence": 2, "kind": "died"})
+    elif failure == "duplicate":
+        staged(source, b'{"record_type": "event", "schema_version": 1, "sequence": 1, "kind": "died", "kind": "miss"}\n')
     elif failure == "conflict":
         destination.mkdir()
         (destination / "record-00000001.json").write_text("preserve me")
     else:
         (source / "record-00000001.pending").write_bytes(b"{" + b" " * (len(body) - 1))
-    with pytest.raises(ValueError):
+    expected = "record-00000001.pending: Duplicate JSON field 'kind'" if failure == "duplicate" else None
+    with pytest.raises(ValueError, match=expected):
         publish_ready(source, destination)
     if failure == "conflict":
         assert (destination / "record-00000001.json").read_text() == "preserve me"

@@ -1,12 +1,11 @@
 """Sequence-aware reading and offline checks for one-record JSON files."""
 
-import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
 from .schema import SCHEMA_VERSION
-from .serialization import Record, parse_record
+from .serialization import Record, parse_record, strict_json_loads
 
 
 @dataclass(frozen=True)
@@ -57,8 +56,8 @@ class RecordDirectoryReader:
                 continue
             if path not in self._seen:
                 try:
-                    payload = json.loads(path.read_text(encoding="utf-8"))
-                except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+                    payload = strict_json_loads(path.read_text(encoding="utf-8"))
+                except (OSError, UnicodeError, ValueError) as exc:
                     raise ValueError(f"Invalid JSON record in {path}: {exc}") from exc
                 try:
                     self._seen[path] = parse_record(payload)

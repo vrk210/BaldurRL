@@ -55,6 +55,17 @@ def test_malformed_file_names_its_path(tmp_path) -> None:
         RecordDirectoryReader(tmp_path).read_all()
 
 
+@pytest.mark.parametrize(("field", "error"), [
+    ('"kind": "miss"', "Duplicate JSON field 'kind'"),
+    ('"damage": NaN', "Nonstandard JSON constant NaN"),
+])
+def test_duplicate_fields_and_nan_are_rejected(tmp_path, field, error) -> None:
+    text = '{"record_type": "event", "schema_version": 1, "sequence": 1, "kind": "died", ' + field + "}"
+    (tmp_path / "record.json").write_text(text)
+    with pytest.raises(ValueError, match=f"record.json: {error}"):
+        RecordDirectoryReader(tmp_path).read_all()
+
+
 def test_sequence_validation() -> None:
     records = (GameSnapshot(1, 2), GameEvent(1, 4, EventKind.MISS))
     assert validate_sequence(records).gaps == (1, 3)
