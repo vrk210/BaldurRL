@@ -177,7 +177,7 @@ class M4ThreatAwareAgent:
     while two or more enemies live, Action Surge when out of Actions), but attacks
     the living enemy minimizing expected attacks-to-kill divided by its expected
     damage per attack against a Fighter. Both expectations come from
-    `combat.distributions.attack_damage_distribution`.
+    `combat.distributions` (`attack_damage_distribution`, `mean_attack_damage`).
     """
 
     def __init__(self) -> None:
