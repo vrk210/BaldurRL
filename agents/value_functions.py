@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from combat.damage import DamageSpec
-from combat.distributions import attack_damage_distribution, second_wind_healing_distribution
+from combat.distributions import mean_attack_damage, second_wind_healing_distribution
 from combat.stages import make_env
 
 
@@ -82,12 +82,6 @@ class _Layout:
 
 
 @lru_cache(maxsize=None)
-def _mean_damage(attack_bonus: int, armor_class: int, dice: int, die: int, bonus: int, divisor: int = 1) -> float:
-    distribution = attack_damage_distribution(attack_bonus, armor_class, DamageSpec(dice, die, bonus), divisor)
-    return float(sum(amount * p for amount, p in distribution.items()))
-
-
-@lru_cache(maxsize=None)
 def _expected_heal(deficit: int) -> float:
     return float(sum(min(deficit, heal) * p for heal, p in second_wind_healing_distribution().items()))
 
@@ -130,9 +124,9 @@ class RaceValue:
         ally_hp = ally_hp + heal
         enemy_hp = enemies[:, :, 0].copy()
         ints = enemies.astype(int)
-        hit_damage = np.vectorize(lambda ac: _mean_damage(ally.attack_bonus, ac, ally.damage.dice_count, ally.damage.die_size, ally.damage.bonus))(ints[:, :, 2])
-        cleave_damage = np.vectorize(lambda ac: _mean_damage(ally.attack_bonus, ac, ally.damage.dice_count, ally.damage.die_size, ally.damage.bonus, 2))(ints[:, :, 2])
-        threat = np.vectorize(lambda atk, die, bonus: _mean_damage(atk, ally.armor_class, 1, die, bonus))(ints[:, :, 3], ints[:, :, 4], ints[:, :, 5])
+        hit_damage = np.vectorize(lambda ac: mean_attack_damage(ally.attack_bonus, ac, ally.damage))(ints[:, :, 2])
+        cleave_damage = np.vectorize(lambda ac: mean_attack_damage(ally.attack_bonus, ac, ally.damage, 2))(ints[:, :, 2])
+        threat = np.vectorize(lambda atk, die, bonus: mean_attack_damage(atk, ally.armor_class, DamageSpec(1, die, bonus)))(ints[:, :, 3], ints[:, :, 4], ints[:, :, 5])
         # Cleave: each charge trades one ordinary attack for halved damage to all living enemies.
         cleaves = (allies[:, :, 5] * alive).sum(axis=1)
         enemy_hp = np.maximum(enemy_hp - cleaves[:, None] * cleave_damage * (enemy_hp > 0), 0.0)

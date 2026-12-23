@@ -7,7 +7,7 @@ import numpy as np
 from .policy import Policy
 from combat.damage import DamageSpec
 from combat.env import new_fighter
-from combat.distributions import attack_damage_distribution
+from combat.distributions import attack_damage_distribution, mean_attack_damage
 
 _ATTACK = 0
 _SECOND_WIND = 1
@@ -188,7 +188,7 @@ class M4ThreatAwareAgent:
         hp, _, ac, attack, die, bonus = (int(value) for value in observation[start:start + 6])
         fighter = self._fighter
         attacks = _attacks_to_kill(hp, ac, fighter.attack_bonus, fighter.damage)
-        threat = _mean_damage(attack, fighter.armor_class, DamageSpec(1, die, bonus))
+        threat = mean_attack_damage(attack, fighter.armor_class, DamageSpec(1, die, bonus))
         return attacks / threat, index
 
     def choose_action(self, observation: np.ndarray, action_mask: np.ndarray) -> int:
@@ -208,11 +208,6 @@ class M4ThreatAwareAgent:
         if action_mask[6]:
             return 6
         return _first_legal_index(action_mask)
-
-
-@lru_cache(maxsize=None)
-def _mean_damage(attack_bonus: int, armor_class: int, damage: DamageSpec) -> float:
-    return sum(amount * p for amount, p in attack_damage_distribution(attack_bonus, armor_class, damage).items())
 
 
 @lru_cache(maxsize=None)
