@@ -46,8 +46,27 @@ def loads(text: str | bytes) -> Any:
 
 
 def load(path: str | Path) -> Any:
-    """Read and parse one JSON file."""
-    return loads(Path(path).read_bytes())
+    """Read and parse one JSON file; errors name the file."""
+    try:
+        return loads(Path(path).read_bytes())
+    except ValueError as exc:
+        raise ValueError(f"{path}: {exc}") from exc
+
+
+def load_lines(path: str | Path) -> list[Any]:
+    """Read a JSON-lines file, one document per non-blank line; errors name the file and line."""
+    try:
+        text = Path(path).read_bytes().decode("utf-8-sig")
+    except ValueError as exc:
+        raise ValueError(f"{path}: {exc}") from exc
+    documents = []
+    for number, line in enumerate(text.splitlines(), 1):
+        if line.strip():
+            try:
+                documents.append(loads(line))
+            except ValueError as exc:
+                raise ValueError(f"{path}:{number}: {exc}") from exc
+    return documents
 
 
 def _non_finite(value: Any, where: str) -> str | None:

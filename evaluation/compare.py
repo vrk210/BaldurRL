@@ -11,10 +11,8 @@ def _read_run(card_path: Path) -> tuple[dict[str, Any], dict[int, dict[str, Any]
     card = json_io.load(card_path)
     trace_path = card_path.parent / card["trace_file"]
     episodes: dict[int, dict[str, Any]] = {}
-    with trace_path.open(encoding="utf-8") as handle:
-        for line in handle:
-            episode = json_io.loads(line)
-            episodes[episode["result"]["seed"]] = episode
+    for episode in json_io.load_lines(trace_path):
+        episodes[episode["result"]["seed"]] = episode
     return card, episodes
 
 

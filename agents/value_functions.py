@@ -190,7 +190,10 @@ class MLPValue:
     def load(cls, path: str | Path) -> "MLPValue":
         path = Path(path)
         data = np.load(path)
-        meta = json_io.loads(str(data["meta"]))
+        try:
+            meta = json_io.loads(str(data["meta"]))
+        except ValueError as exc:
+            raise ValueError(f"{path}: invalid metadata: {exc}") from exc
         layers = [(data[f"w{i}"], data[f"b{i}"]) for i in range(meta["layers"])]
         if meta.get("afterstate", False):
             raise ValueError(f"{path}: afterstate value networks are no longer supported")

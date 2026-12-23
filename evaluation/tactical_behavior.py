@@ -67,8 +67,7 @@ def summarize_episode(stage: str, episode: dict[str, Any]) -> dict[str, Any]:
 
 
 def summarize_run(stage: str, trace_path: Path) -> dict[str, Any]:
-    with Path(trace_path).open(encoding="utf-8") as handle:
-        episodes = [summarize_episode(stage, json_io.loads(line)) for line in handle]
+    episodes = [summarize_episode(stage, episode) for episode in json_io.load_lines(trace_path)]
     n = len(episodes)
     total: Counter[str] = Counter()
     for episode in episodes:

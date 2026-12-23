@@ -20,6 +20,22 @@ def test_loads_refuses_duplicate_fields_and_non_finite_numbers(text, error) -> N
         json_io.loads(text)
 
 
+def test_load_names_the_file(tmp_path) -> None:
+    path = tmp_path / "card.json"
+    path.write_text('{"seed": 1, "seed": 2}')
+    with pytest.raises(ValueError, match=r"card\.json: Duplicate JSON field 'seed'"):
+        json_io.load(path)
+
+
+def test_load_lines_skips_blank_lines_and_names_the_bad_line(tmp_path) -> None:
+    path = tmp_path / "episodes.jsonl"
+    path.write_bytes(b'\xef\xbb\xbf{"a": 1}\n\n{"a": 2}\n\n')
+    assert json_io.load_lines(path) == [{"a": 1}, {"a": 2}]
+    path.write_text('{"a": 1}\n{"a": NaN}\n')
+    with pytest.raises(ValueError, match=r"episodes\.jsonl:2: Nonstandard JSON constant NaN"):
+        json_io.load_lines(path)
+
+
 def test_load_reads_utf8_with_or_without_a_byte_order_mark(tmp_path) -> None:
     plain, marked, utf16 = tmp_path / "plain.json", tmp_path / "marked.json", tmp_path / "utf16.json"
     plain.write_bytes(b'{"a": 1}')

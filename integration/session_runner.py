@@ -373,7 +373,7 @@ class SessionRunner:
             try:
                 prior = json_io.load(manifest_path)
             except (OSError, UnicodeError, ValueError) as exc:
-                raise ValueError(f"Invalid existing manifest {manifest_path}: {exc}") from exc
+                raise ValueError(f"Invalid existing manifest: {exc}") from exc
             expected = str(source)
             if (not isinstance(prior, dict) or not isinstance(prior.get('source'), dict)
                     or prior['source'].get('session_path') != expected):

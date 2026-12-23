@@ -123,7 +123,7 @@ def _load_json(path: Path) -> Any:
     try:
         return json_io.load(path)
     except (OSError, ValueError) as exc:
-        raise ValueError(f"Invalid JSON in {path}: {exc}") from exc
+        raise ValueError(f"Invalid JSON: {exc}") from exc
 
 
 def _object(value: Any, path: str, fields: set[str], required: set[str]) -> Mapping[str, Any]:

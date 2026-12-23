@@ -24,8 +24,12 @@ T = TypeVar("T")
 def read_protocol_record(path: Path, parser: Callable[[Any], T]) -> T:
     """Read strict JSON and retain the source path in validation errors."""
     try:
-        return parser(json_io.load(path))
-    except (OSError, UnicodeError, ValueError, TypeError) as exc:
+        value = json_io.load(path)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"Invalid protocol record: {exc}") from exc
+    try:
+        return parser(value)
+    except (ValueError, TypeError) as exc:
         raise ValueError(f"Invalid protocol record in {path}: {exc}") from exc
 
 
