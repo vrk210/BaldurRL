@@ -160,8 +160,10 @@ the model is not asked and no training sample is logged.
 Only what a player could see: entities only when a party member perceives them,
 fields the game's UI shows, no internal ids or story flags. On top of that, the
 harness's perception and geometry facts from decision 2. HP is exact
-(current/max), never a rounded percentage. Enemy AC appears only once the game
-reveals it.
+(current/max), never a rounded percentage. Hiding enemy armor class would hide
+nothing: the hover hit chance and the attacker's own attack bonus give it away.
+Whether a player sees an enemy's attack bonus and damage dice is open (open
+question 6).
 
 Hover information is shown as a player sees it (decision 7): each ability's
 damage range and the hit chance against each target. The model still does the
@@ -753,6 +755,12 @@ doing first.
    are reported separately. Open: the values.
 5. **Licensing:** what the BG3 EULA says, whether trained weights or datasets count
    as fan content ([Licensing and terms](#licensing-and-terms)).
+6. **Enemy attack bonus and damage dice:** does a player see them, through
+   Examine or a tooltip (*TODO_VERIFY*)? They aren't in the hover information,
+   and they decide how dangerous an enemy is. Until the first live session
+   checks, the simulator text shows them. If the game hides them, the text drops
+   them and shows what a player has instead, such as what each enemy did on its
+   last turn.
 
 ## Risks
 
