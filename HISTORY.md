@@ -628,10 +628,13 @@ Seed ranges are registered in `evaluation/seeds.py` on `main`.
   imitation before RL helped at this scale. Whether Qwen's features add
   anything is not established.
 - **Irregularities:**
-  - Every "PPO" run took only 24 Adam steps (768 decisions, read from the
-    optimizer state), so RL was effectively untested.
-  - All policy comparisons are n=24 (pilots n=12); none would survive the
-    paired-encounter discipline in AGENTS.md.
+  - The initial frozen-Qwen PPO runs took 24 Adam steps each (768 decisions,
+    read from the optimizer state), so RL was effectively untested; the one
+    continued checkpoint reached 56 steps (1,792 decisions).
+  - All frozen-Qwen comparisons are n=24 (prompting pilots n=12); none would
+    survive the paired-encounter discipline in AGENTS.md. The compact-observation
+    PPO/Double DQN comparison used 1,000 test fights (PPO 56%, Double DQN 42%,
+    three seeds each).
   - The shared scorer feeds raw state alongside Qwen features
     (`experiments/m4/permutation_invariant/run.py:60`,
     `shared_action_head.py:45-46`), so Qwen's contribution is unidentified.
