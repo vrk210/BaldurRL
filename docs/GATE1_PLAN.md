@@ -256,8 +256,13 @@ to M4 without M4 labels.
 
 *Decided.*
 
-- **Renderer:** deterministic text per decision.
-  - A state block: stage, round, active ally; each ally's HP and remaining
+- **Renderer:** deterministic text per decision. The state block and legal
+  moves are implemented in [text_decisions.py](../text_decisions.py); the
+  `Action:` and outcome lines are not yet. It leaves out the stage, which a game
+  capture doesn't have, and shows each legal move's hover information (hit
+  chance, damage or healing range), per decision 7 of
+  [SMALL_MODEL_PLAN.md](SMALL_MODEL_PLAN.md); move names stay plain.
+  - A state block: round, active ally; each ally's HP and remaining
     resources; each enemy's HP and max HP, AC, attack bonus and damage dice; the
     legal actions by name ("Attack Enemy 1", "Cleave", "Second Wind",
     "Action Surge", "End Turn"). Enemy attack bonus and damage dice stay until a

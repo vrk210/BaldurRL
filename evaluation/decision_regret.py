@@ -30,6 +30,7 @@ import numpy as np
 import json_io
 from agents.expectimax_agent import ExpectimaxAgent
 from combat.distributions import attack_damage_distribution, second_wind_healing_distribution
+from combat.mechanics import CLEAVE_DAMAGE_DIVISOR
 from combat.simulation import simulation_from_observation
 from combat.stages import make_env
 from evaluation.planning_eval import make_policy
@@ -42,7 +43,6 @@ M4_REFERENCE_LEAF_RELPATH = "evaluation/leaves/v1_outcome.npz"
 _M4_REFERENCE_LEAF_PATH = Path(__file__).resolve().parent / "leaves" / "v1_outcome.npz"
 _M2_VALUE_TOL = 1e-12
 _M2_MAX_ITER = 5000
-_M2_CLEAVE_DIVISOR = 2
 
 
 @dataclass(frozen=True)
@@ -125,7 +125,7 @@ class M2ExactGrader:
         ]
         fighter_cleave = [
             dict(attack_damage_distribution(
-                fighter.attack_bonus, enemy.armor_class, fighter.damage, damage_divisor=_M2_CLEAVE_DIVISOR
+                fighter.attack_bonus, enemy.armor_class, fighter.damage, damage_divisor=CLEAVE_DAMAGE_DIVISOR
             ))
             for enemy in enemies
         ]
