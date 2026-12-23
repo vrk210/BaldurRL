@@ -97,9 +97,9 @@ Listing a topic here does **not** authorize its implementation. These are future
 3. Never silently promote `TODO_VERIFY` material into implementation behavior.
 4. If a simulator rule change is explicitly authorized, update its owning module contract and behavior tests.
 
-## Third-party harness reports: TODO_VERIFY
+## Unverified reports: TODO_VERIFY
 
-Another LLM harness reported these, observed on Patch 8 Hotfix 11 (Steam build 27290467); Script Extender builds differ (below). None has been checked in a BaldurRL live session: every item is `TODO_VERIFY`, and none overrides a `VERIFIED_API` fact above or the simulator evidence below. How the harness would use them is in the [small-model plan](SMALL_MODEL_PLAN.md).
+Reported from play outside BaldurRL on Patch 8 Hotfix 11 (Steam build 27290467); Script Extender builds differ (below). None has been checked in a BaldurRL live session: every item is `TODO_VERIFY`, and none overrides a `VERIFIED_API` fact above or the simulator evidence below. How the harness would use them is in the [small-model plan](SMALL_MODEL_PLAN.md).
 
 ### Script casts and legality
 
@@ -138,11 +138,11 @@ Another LLM harness reported these, observed on Patch 8 Hotfix 11 (Steam build 2
 - A load is finished when a new server Lua state exists; the UI lags, and pressing again loads the save twice. Osiris task queues are saved with the game and replay after a reload. Steam Cloud restores old saves with new file dates. A revived character stuck in an unfinished action is cleared only by a reload. 14 of 685 launches started broken without any error.
 - Scripted fight setups: `SetRelation` alone didn't make two teams enemies; `SetHostileAndEnterCombat` did. Joining the party cut one character from 52 to 11 max HP, saves dropped stat grants, and teleports landed 0.4–2.6 m off target.
 
-### Tactics from recorded frontier-model play
+### Tactics
 
 Mostly from before script casts rolled dice. They are hypotheses for the model to test, never harness rules.
 
-- Focus fire weighted by threat: kill casters, revivers, bombers and spawners first (repeated in about 18 of an agent's 67 self-written lessons). This concerns BG3 revival, not the simulator Healer, and doesn't override [tactical hypothesis 1](#simulator-tactical-evidence-hypotheses-for-bg3).
+- Focus fire weighted by threat: kill casters, revivers, bombers and spawners first (the most repeated lesson in recorded LLM play). This concerns BG3 revival, not the simulator Healer, and doesn't override [tactical hypothesis 1](#simulator-tactical-evidence-hypotheses-for-bg3).
 - Get the downed up at once (9 lessons). Nothing measured supports a healing HP threshold in the real game.
 - Hold chokepoints with casters behind; spread more than 4.5 m apart against area damage (repeated observation).
 - Take high ground or break line of sight: one fight took three reloads against enemies on high ground, then a clean win once the party took it.

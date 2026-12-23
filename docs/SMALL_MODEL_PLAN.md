@@ -11,10 +11,10 @@ Labels used below:
 - **Estimate:** arithmetic or judgment, not a measurement.
 - **TODO_VERIFY:** a game fact not yet checked in a BaldurRL live session, as
   [GAME_KNOWLEDGE.md](GAME_KNOWLEDGE.md) uses the label. Most come from the
-  [third-party harness reports](GAME_KNOWLEDGE.md#third-party-harness-reports-todo_verify)
+  [unverified reports](GAME_KNOWLEDGE.md#unverified-reports-todo_verify)
   recorded there.
-- **Unverified:** a number about how LLM agents played, from a third-party
-  report, not reproduced by us.
+- **Unverified:** a reported number about how LLM agents played, not reproduced
+  by us.
 
 ## Goal
 
@@ -57,9 +57,9 @@ dialogue, exploration and navigation.
 - **Execution decision of 2026-10-09:** send actions through the normal UI
   ([BG3_INTEGRATION.md](BG3_INTEGRATION.md#windows-verification-and-future-execution-path)),
   because `Osi.UseSpell` skips player preconditions.
-- **Reference point:** a frontier model (Claude Opus 5.5) has played the whole game
-  on Explorer through an LLM harness: 38.9 hours, 20,809 tool calls, $711, with 91
-  of 149 fights reloaded, on a harness fixed during the run. *Unverified.*
+- **Reference point:** a frontier model (Claude Opus 5.5) is reported to have
+  played the whole game on Explorer: 38.9 hours, 20,809 tool calls, $711, with 91
+  of 149 fights reloaded. *Unverified.*
 
 ## Decisions
 
@@ -170,7 +170,7 @@ mod reads (*TODO_VERIFY*); if not, the mod either reads it from the UI or
 recomputes it with the game's formula, and a live session checks the
 recomputation against the UI before it is trusted.
 
-*Proposed*, each answering a failure a third-party report logged (*unverified*):
+*Proposed*, each answering a failure logged in reported play (*unverified*):
 
 - **Name the acting character first,** and tie every candidate to it. End-turn
   orders went to turns already over (24 calls), and on a shared turn one
@@ -489,7 +489,7 @@ coordinates, so it waits on the same freeze decision as option C.
 *Estimate, not a measurement.* Combat and dialogue may work at 1.5–4B with good
 data; the full game with navigation and memory more like 7–14B. The size ladder
 answers it. Opus's recorded mistakes were zero-shot habits, which training fixes;
-they don't bound a trained specialist. A third-party report ranks them
+they don't bound a trained specialist. Reported play ranks them
 (*unverified*; Opus on Explorer before script casts rolled dice, from records that
 skew toward fights that went badly):
 
