@@ -51,6 +51,7 @@ from .characters import (
     refresh_turn_resources,
 )
 from .damage import DamageSpec
+from .mechanics import CLEAVE_DAMAGE_DIVISOR
 from .resources import Resource
 from .rolls import ModedAttackResult, RollMode, combine_roll_mode, resolve_attack_with_mode, roll_attack
 
@@ -243,7 +244,7 @@ def use_tactical_cleave(
             continue
         enemy.last_attacker = ally_slot
         results.append(
-            resolve_attack_with_mode(ally, enemy, rng, ally_attack_mode(enemy), damage_divisor=2)
+            resolve_attack_with_mode(ally, enemy, rng, ally_attack_mode(enemy), damage_divisor=CLEAVE_DAMAGE_DIVISOR)
         )
     return tuple(results)
 

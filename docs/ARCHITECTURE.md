@@ -125,6 +125,7 @@ evidence of live BG3 behavior. The checker reads three purpose prefixes:
 | `tests/test_tactical_simulation.py` | verification-only | pytest verification: tactical simulation. |
 | `tests/test_tactical_transitions.py` | verification-only | pytest verification: tactical transitions. |
 | `tests/test_tactics.py` | verification-only | pytest verification: tactics. |
+| `tests/test_text_decisions.py` | verification-only | pytest verification: plain-text decisions and exact labels. |
 | `tests/test_training.py` | verification-only | pytest verification: training. |
 | `tests/test_transitions.py` | verification-only | pytest verification: transitions. |
 | `tests/test_turns.py` | verification-only | pytest verification: turns. |
@@ -132,6 +133,7 @@ evidence of live BG3 behavior. The checker reads three purpose prefixes:
 | `tests/test_windows_preflight.py` | verification-only | pytest verification: windows preflight. |
 | `tests/transition_harness.py` | verification-only | pytest verification: transition harness. |
 | `json_io.py` | supported | The one JSON reader and writer; refuses duplicate fields and NaN/Infinity both ways. |
+| `text_decisions.py` | supported | CLI: python text_decisions.py; plain-text decisions for language models and exact stage m2 move labels. |
 | `train.py` | supported | CLI: python train.py; masked PPO training; no combat rules. |
 | `value_training.py` | supported | CLI: python value_training.py; collect/fit model-independent planner values. |
 

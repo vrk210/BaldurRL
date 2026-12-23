@@ -23,6 +23,7 @@ import numpy as np
 import json_io
 from combat.damage import DamageSpec
 from combat.distributions import mean_attack_damage, second_wind_healing_distribution
+from combat.mechanics import CLEAVE_DAMAGE_DIVISOR
 from combat.stages import make_env
 
 
@@ -134,7 +135,7 @@ class RaceValue:
         enemy_hp = enemies[:, :, 0].copy()
         ints = enemies.astype(int)
         hit_damage = np.vectorize(lambda ac: mean_attack_damage(ally.attack_bonus, ac, ally.damage))(ints[:, :, 2])
-        cleave_damage = np.vectorize(lambda ac: mean_attack_damage(ally.attack_bonus, ac, ally.damage, 2))(ints[:, :, 2])
+        cleave_damage = np.vectorize(lambda ac: mean_attack_damage(ally.attack_bonus, ac, ally.damage, CLEAVE_DAMAGE_DIVISOR))(ints[:, :, 2])
         threat = np.vectorize(lambda atk, die, bonus: mean_attack_damage(atk, ally.armor_class, DamageSpec(1, die, bonus)))(ints[:, :, 3], ints[:, :, 4], ints[:, :, 5])
         # Cleave: each charge trades one ordinary attack for halved damage to all living enemies.
         cleaves = (allies[:, :, 5] * alive).sum(axis=1)

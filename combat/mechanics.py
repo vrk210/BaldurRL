@@ -17,6 +17,8 @@ from .resources import Resource
 
 
 D20_SIZE = 20
+# Cleave halves each target's resolved damage, keeping at least 1 on a hit.
+CLEAVE_DAMAGE_DIVISOR = 2
 # Second Wind heals 1d10 + 2 for the M0 Level 2 Fighter preset.
 SECOND_WIND_HEALING = DamageSpec(1, 10, 2)
 
@@ -126,6 +128,6 @@ def use_cleave(
         raise ValueError("CLEAVE is not legal")
     _spend_ability(attacker, Action.CLEAVE)
     return tuple(
-        resolve_attack(attacker, target, rng, damage_divisor=2) if target.alive else None
+        resolve_attack(attacker, target, rng, damage_divisor=CLEAVE_DAMAGE_DIVISOR) if target.alive else None
         for target in targets
     )

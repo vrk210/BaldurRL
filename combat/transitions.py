@@ -40,6 +40,7 @@ from .characters import refresh_turn_resources
 from .env import MAX_ROUNDS, BaldurCombatEnv
 from .legality import automatic_attack_decision, legal_mask_for
 from .distributions import attack_damage_distribution, second_wind_healing_distribution
+from .mechanics import CLEAVE_DAMAGE_DIVISOR
 from .resources import Resource
 from .simulation import simulation_from_observation
 from .stages import StagedCombatEnv
@@ -225,7 +226,7 @@ class RosterTransitionModel:
             divisor = 1
         elif kind is Action.CLEAVE:
             targets = tuple(t for t in range(self.n_enemies) if state[self._enemy_base + t] > 0)
-            divisor = 2
+            divisor = CLEAVE_DAMAGE_DIVISOR
         else:
             raise ValueError(f"Unsupported decision: {decision.label}")
         branches: list[tuple[float, list[int]]] = [(1.0, spent)]
