@@ -134,7 +134,7 @@ def test_enumeration_equals_exhaustive_rng_paths(case):
     legal = model.legal_actions(state)
     assert model.legal_actions(state) == tuple(np.flatnonzero(env.action_masks()))
     for action in legal:
-        expected = exhaustive_distribution(env, model, state, action)
+        expected = exhaustive_distribution(env, state, action)
         enumerated = dict((s, p) for p, s in model.outcomes(state, action))
         assert len(enumerated) == len(model.outcomes(state, action)), "successors must be merged"
         assert abs(sum(enumerated.values()) - 1.0) < 1e-12
@@ -183,7 +183,7 @@ def test_three_enemy_steps_match_sampling(action_name):
     action = env.action_names.index(action_name)
     expected = dict((s, p) for p, s in model.outcomes(state, action))
     samples = 20_000
-    counts = sampled_counts(env, model, state, action, samples, seed=99)
+    counts = sampled_counts(env, state, action, samples, seed=99)
     assert set(counts) <= set(expected)
     assert max_abs_z(counts, expected, samples) < 5.0
 

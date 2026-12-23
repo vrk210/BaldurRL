@@ -40,7 +40,7 @@ def test_mlp_value_round_trip_and_canonical_inputs(tmp_path):
     layout = make_layout("m4")
     weights = [(rng.normal(size=(32, 8)), rng.normal(size=8)), (rng.normal(size=(8, 1)), rng.normal(size=1))]
     path = tmp_path / "v.npz"
-    save_value(str(path), weights, dict(stage="m4", layers=2, canonicalize=True))
+    save_value(str(path), weights, dict(stage="m4", layers=2))
     value = MLPValue.load(path)
     save_value(str(tmp_path / "after.npz"), weights, dict(stage="m4", layers=2, afterstate=True))
     with pytest.raises(ValueError, match="after.npz: afterstate"):

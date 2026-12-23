@@ -90,7 +90,6 @@ def test_collapsed_draws_are_restored_after_enumeration():
 @pytest.mark.parametrize("stage", ["m5", "m6"])
 def test_observation_round_trip_and_legality(stage):
     for obs in _visited_states(stage, 51300):
-        env = make_env(stage)
         model = transition_model(stage, obs)
         state = model.state_from_observation(obs)
         np.testing.assert_array_equal(model.observations([state])[0], obs)

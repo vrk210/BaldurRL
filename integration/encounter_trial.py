@@ -387,7 +387,7 @@ def _check_actions(trial: Trial, events: Sequence[GameEvent]) -> Check:
     return Check("action", Status.PASS, "Exactly one matching attempted action was observed", sequences)
 
 
-def _turn_boundary(window: Sequence[Record], before: GameSnapshot, after: GameSnapshot) -> Check:
+def _turn_boundary(window: Sequence[Record], before: GameSnapshot) -> Check:
     events = [record for record in window if isinstance(record, GameEvent) and record.kind in _TURN_KINDS]
     snapshots = [record for record in window if isinstance(record, GameSnapshot)]
     state_changed = False
@@ -630,7 +630,7 @@ def analyze_trial(trial: Trial, records_dir: str | Path,
                                 (before.sequence, after.sequence)))
     events = tuple(record for record in window if isinstance(record, GameEvent))
     checks.append(_check_actions(trial, events))
-    turn = _turn_boundary(window, before, after)
+    turn = _turn_boundary(window, before)
     checks.append(turn)
     resource_check, observed = _resource_check(trial, before, after, turn)
     checks.append(resource_check)

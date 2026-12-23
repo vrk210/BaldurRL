@@ -70,6 +70,7 @@ class _SearchStats:
 
 
 _TIE_TOLERANCE = 1e-12
+_MAX_CACHE_ENTRIES = 3_000_000
 
 
 class ExpectimaxAgent:
@@ -82,7 +83,6 @@ class ExpectimaxAgent:
         depth: int | None = 1,
         leaf_value: LeafValue | None = None,
         node_budget: int | None = None,
-        max_cache_entries: int = 3_000_000,
     ) -> None:
         if depth is not None and (isinstance(depth, bool) or not isinstance(depth, int) or depth < 1):
             raise ValueError("depth must be a positive integer or None")
@@ -98,7 +98,6 @@ class ExpectimaxAgent:
         if node_budget is not None and (depth is None or node_budget < 1):
             raise ValueError("node_budget requires a finite depth and a positive budget")
         self.node_budget = node_budget
-        self.max_cache_entries = max_cache_entries
         self._model: TransitionModel | None = None
         self._values: dict[tuple[State, int | None], float] = {}
         self._turn_ended = False
@@ -119,7 +118,7 @@ class ExpectimaxAgent:
         if tuple(int(a) for a in legal) != model.legal_actions(root):
             raise ValueError("Action mask disagrees with the exact transition model")
         # Entries never outlive a controlled turn: the next turn's root depth differs.
-        if self._turn_ended or len(self._values) > self.max_cache_entries:
+        if self._turn_ended or len(self._values) > _MAX_CACHE_ENTRIES:
             self._values = {}
         if legal.size == 1:
             choice = int(legal[0])

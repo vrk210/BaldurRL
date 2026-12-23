@@ -92,6 +92,9 @@ def _expected_heal(deficit: int) -> float:
     return float(sum(min(deficit, heal) * p for heal, p in second_wind_healing_distribution().items()))
 
 
+_RACE_ROUNDS = 40
+
+
 class RaceValue:
     """Heuristic leaf: deterministic mean-field race between the two sides.
 
@@ -108,11 +111,10 @@ class RaceValue:
     uncalibrated placeholders.
     """
 
-    def __init__(self, stage: str, *, scale: float = 4.0, bias: float = 0.0, max_rounds: int = 40) -> None:
+    def __init__(self, stage: str, *, scale: float = 4.0, bias: float = 0.0) -> None:
         self.layout = _Layout(stage)
         self.scale = scale
         self.bias = bias
-        self.max_rounds = max_rounds
 
     def margin(self, observations: np.ndarray) -> np.ndarray:
         obs = np.asarray(observations, dtype=np.float64).reshape(-1, len(self.layout.high))
@@ -144,7 +146,7 @@ class RaceValue:
         first_round = (slots >= actor[:, None]) & alive
         result = np.zeros(n)
         done = np.zeros(n, dtype=bool)
-        for round_index in range(self.max_rounds):
+        for round_index in range(_RACE_ROUNDS):
             acting = first_round if round_index == 0 else (ally_hp > 0)
             budget = acting.sum(axis=1).astype(np.float64) + np.where(round_index == 0, bonus_attacks, 0.0)
             budget = np.maximum(budget, 0.0)
@@ -185,11 +187,10 @@ class MLPValue:
     """
 
     def __init__(
-        self, weights: list[tuple[np.ndarray, np.ndarray]], stage: str, *, canonicalize: bool = True
+        self, weights: list[tuple[np.ndarray, np.ndarray]], stage: str
     ) -> None:
         self.layout = _Layout(stage)
         self.weights = [(np.asarray(w, dtype=np.float64), np.asarray(b, dtype=np.float64)) for w, b in weights]
-        self.canonicalize = canonicalize
 
     @classmethod
     def load(cls, path: str | Path) -> "MLPValue":
@@ -197,14 +198,12 @@ class MLPValue:
         data = np.load(path)
         meta = json.loads(str(data["meta"]))
         layers = [(data[f"w{i}"], data[f"b{i}"]) for i in range(meta["layers"])]
-        if meta.get("feature_set", "obs") != "obs":
-            raise ValueError("Only observation-feature value networks are supported")
         if meta.get("afterstate", False):
             raise ValueError(f"{path}: afterstate value networks are no longer supported")
-        return cls(layers, meta["stage"], canonicalize=meta.get("canonicalize", True))
+        return cls(layers, meta["stage"])
 
     def features(self, observations: np.ndarray) -> np.ndarray:
-        return value_features(self.layout, observations, self.canonicalize)
+        return value_features(self.layout, observations)
 
     def __call__(self, observations: np.ndarray) -> np.ndarray:
         x = self.features(observations)
@@ -215,10 +214,10 @@ class MLPValue:
         return 1.0 / (1.0 + np.exp(-x[:, 0]))
 
 
-def value_features(layout: _Layout, observations: np.ndarray, canonicalize: bool = True) -> np.ndarray:
-    """Observations divided by the observation-space highs, optionally canonicalized."""
+def value_features(layout: _Layout, observations: np.ndarray) -> np.ndarray:
+    """Observations divided by the observation-space highs, canonicalized as in `MLPValue`."""
     obs = np.asarray(observations, dtype=np.float64).reshape(-1, len(layout.high)).copy()
-    if canonicalize and layout.actor_col >= 0:
+    if layout.actor_col >= 0:
         actor = layout.actor(obs)
         for slot in range(layout.n_allies):
             inactive = actor != slot
