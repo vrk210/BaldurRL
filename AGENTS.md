@@ -250,12 +250,28 @@ analysis gets the correctness review.
 - **Deletions** that the change makes unnecessary go in the same PR. Unrelated
   cleanup gets its own PR.
 - **Contents:** no experiment code, and nothing without a current caller.
-- **Body**, in four parts:
-  - **Outcome:** what is true after this merges.
+- **Body:** written for the owner, who reads it before the diff, and for an
+  outsider who knows the project's goal but not its vocabulary. Either should
+  learn what changed, why, and how we know. Use plain sentences and describe
+  things by what they are, never by internal codes: "the practice fight with
+  two fighters against three enemies", not its stage code; "an earlier
+  experiment", not its history number; "a trained win-chance network", not its
+  file nickname. Explain a technical term in a few words the first time, say
+  what each number means in practice, and name a file or function only when
+  the reader needs it. Four parts:
+  - **Outcome:** what is true after this merges, with each key decision and
+    its reason.
   - **Why it matters:** the goal or decision it serves.
-  - **Evidence:** live or practice results with exact commands, and the review
-    findings with their resolutions.
-  - **Not done:** what remains or didn't work.
+  - **Evidence:** one line per claim: we tested X and observed Y, using Z, and
+    whether Z was live, practice or offline. Give only the numbers that carry
+    the claim, each next to what it is compared with, and anything that
+    weakens it. One line on what review found and what was fixed or declined.
+  - **Not done:** what remains, what didn't work, and what needs the owner.
+
+  Keep each part to a few sentences or bullets. Exact commands, tables and
+  raw numbers go in a collapsed `<details>` block at the end, so they can be
+  rerun; a `Behavior: preserve` line stays at the top.
+  [PR #27](https://github.com/vrk210/BaldurRL/pull/27) is the template.
 - **Checks:** before opening it, run what CI runs:
   `python scripts/check_repository.py`, `python -m ruff check .` and
   `python -m pytest -q`.
