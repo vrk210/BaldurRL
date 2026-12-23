@@ -265,7 +265,9 @@ to M4 without M4 labels.
   - A state block: round, active ally; each ally's HP and remaining
     resources; each enemy's HP and max HP, AC, attack bonus and damage dice; the
     legal actions by name ("Attack Enemy 1", "Cleave", "Second Wind",
-    "Action Surge", "End Turn").
+    "Action Surge", "End Turn"). Enemy attack bonus and damage dice stay until a
+    live session shows whether a player sees them (open question 6 of
+    [SMALL_MODEL_PLAN.md](SMALL_MODEL_PLAN.md#open-questions)).
   - Then `Action: <name>`, and an outcome line built from the step's `info`
     (`fighter_attack`, `cleave_attacks`, `healed`, `enemy_attacks`, HP after).
   - Character-level vocabulary (about 60 symbols) fixed from the renderer's
