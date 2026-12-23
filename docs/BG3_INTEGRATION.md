@@ -301,8 +301,8 @@ rule-respecting public submission API supplies new evidence.
 - [Osi.UseSpell][exec-use-spell] bypasses player preconditions, including spell
   ownership/resource availability. It is unsuitable as the ordinary-action
   executor. This does not prove all casts are free or all targets are accepted.
-- Internal cast-request arrays are exposed, but writing to them is not a
-  supported, validated public action API. Do not fabricate
+- Internal cast-request arrays are exposed and [Brawl][exec-brawl] shows queue
+  writes; that is not a supported, validated public action API. Do not fabricate
   requests or infer safe lifetimes/validation from mapped structure names.
 - [SE client input][exec-input] exposes key injection; focus, bindings, UI routing,
   target selection and observed completion still require live tests.
@@ -325,6 +325,8 @@ It holds:
 - the request-layout analysis and the reference index.
 
 [exec-use-spell]: https://docs.baldursgate3.game/index.php?title=UseSpell&oldid=2261
+
+[exec-brawl]: https://github.com/tinybike/Brawl/blob/1ac3c7c1a6bc01cdc21cb9ec8a0f857210f0ef31/Brawl/Mods/Brawl/ScriptExtender/Lua/Server/Actions.lua#L218-L315
 
 [exec-input]: https://github.com/Norbyte/bg3se/blob/91abbf230d02faa2b093d0a458d9caf6d1494901/BG3Extender/Lua/Libs/ClientInput.inl#L6-L53
 
