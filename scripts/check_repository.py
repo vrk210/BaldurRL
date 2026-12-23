@@ -17,7 +17,7 @@ from urllib.parse import unquote
 
 DOCS = {
     "README.md", "AGENTS.md", "docs/ARCHITECTURE.md", "docs/BG3_INTEGRATION.md",
-    "docs/GAME_KNOWLEDGE.md", "docs/RESULTS.md", "bg3/h0/README.md",
+    "docs/GAME_KNOWLEDGE.md", "docs/GATE1_PLAN.md", "docs/RESULTS.md", "bg3/h0/README.md",
 }
 ARTIFACT_SUFFIXES = {".json", ".jsonl", ".npz", ".zip", ".log"}
 STATUSES = {"supported", "verification-only"}
